@@ -190,7 +190,7 @@ test('app.asar uses an explicit production file allowlist', () => {
     assert(yaml.includes(`- ${included}`), `${included} must be included in app.asar`);
   }
   for (const privatePath of [
-    '.agent-docs',
+    '.agents',
     '.build-whisper',
     'models/**/*',
     'bin/**/*',
