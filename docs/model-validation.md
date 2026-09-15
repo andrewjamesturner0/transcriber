@@ -3,6 +3,10 @@
 This document defines the evidence needed before a model can be described as
 recommended in Transcriber. Catalogue inclusion is not a recommendation.
 
+For a step-by-step manual testing guide, open
+[the validation runbook](validation-runbook.html). Record each run in a copy of
+[the results CSV](validation-results-template.csv) kept outside the repository.
+
 ## Initial task choices
 
 | Task | Initial model | Initial status | Promotion evidence |

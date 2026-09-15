@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Transcriber validation runbook</title>
+  <!--
+    Aesthetic direction: utilitarian / calm / auditable.
+    - Type: the same local DM Sans and DM Mono files used by Transcriber.
+    - Colour: Transcriber's warm neutral background and indigo accent.
+    - Density: normal, with an 8px spacing scale and a narrow reading measure.
+    - Shape: restrained 8px corners, thin borders, no decorative shadows.
+    - Components: native checkboxes, clear callouts, tables and code blocks.
+    - Imagery: none. This page is a working test document.
+    - Motion: quiet progress updates only, with reduced-motion support.
+  -->
+  <style>
+    @font-face {
+      font-family: "DM Sans";
+      font-style: normal;
+      font-weight: 300 600;
+      font-display: swap;
+      src: url("../renderer/fonts/dm-sans-latin.woff2") format("woff2");
+    }
+
+    @font-face {
+      font-family: "DM Mono";
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url("../renderer/fonts/dm-mono-latin.woff2") format("woff2");
+    }
+
+    :root {
+      --bg: #f8f7f4;
+      --surface: #fdfcf9;
+      --surface-strong: #f1f0ec;
+      --text: #1a1a1a;
+      --muted: #65625e;
+      --faint: #8e8a84;
+      --border: #dcd9d3;
+      --accent: #4f46e5;
+      --accent-dark: #3730a3;
+      --accent-soft: #eef2ff;
+      --success: #2f6b45;
+      --success-soft: #edf7f0;
+      --warning: #855d18;
+      --warning-soft: #fcf4df;
+      --danger: #9b3434;
+      --danger-soft: #fbecec;
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 24px;
+      --space-6: 32px;
+      --space-7: 48px;
+      --radius: 8px;
+      --sans: "DM Sans", "Segoe UI", sans-serif;
+      --mono: "DM Mono", Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.6;
+    }
+
+    a {
+      color: var(--accent-dark);
+      text-underline-offset: 3px;
+    }
+
+    a:hover {
+      color: var(--accent);
+    }
+
+    :where(a, button, input, summary):focus-visible {
+      outline: 3px solid rgba(79, 70, 229, 0.38);
+      outline-offset: 3px;
+    }
+
+    .page {
+      display: grid;
+      grid-template-columns: minmax(220px, 280px) minmax(0, 820px);
+      gap: var(--space-7);
+      width: min(1180px, calc(100% - 48px));
+      margin: 0 auto;
+      padding: var(--space-7) 0 80px;
+    }
+
+    .sidebar {
+      align-self: start;
+      position: sticky;
+      top: var(--space-5);
+    }
+
+    .brand {
+      display: flex;
+      gap: var(--space-3);
+      align-items: center;
+      margin-bottom: var(--space-5);
+    }
+
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius);
+      background: var(--accent);
+      color: #fdfcff;
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .brand strong,
+    .brand span {
+      display: block;
+    }
+
+    .brand span {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .progress-panel {
+      padding: var(--space-4);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      margin-bottom: var(--space-5);
+    }
+
+    .progress-line {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--space-3);
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .progress-track {
+      height: 8px;
+      margin: var(--space-3) 0;
+      overflow: hidden;
+      border-radius: 4px;
+      background: var(--surface-strong);
+    }
+
+    .progress-fill {
+      width: 0;
+      height: 100%;
+      background: var(--accent);
+      transition: width 0.2s ease;
+    }
+
+    .reset-button,
+    .copy-button {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .reset-button {
+      padding: 6px 12px;
+      font-size: 13px;
+    }
+
+    .copy-button {
+      position: absolute;
+      top: var(--space-2);
+      right: var(--space-2);
+      padding: 4px 10px;
+      font-size: 12px;
+    }
+
+    .reset-button:hover,
+    .copy-button:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    nav a {
+      display: block;
+      padding: 6px var(--space-2);
+      border-left: 2px solid transparent;
+      color: var(--muted);
+      font-size: 14px;
+      text-decoration: none;
+    }
+
+    nav a:hover {
+      border-left-color: var(--accent);
+      color: var(--text);
+    }
+
+    main {
+      min-width: 0;
+    }
+
+    .eyebrow {
+      margin: 0 0 var(--space-2);
+      color: var(--accent-dark);
+      font-family: var(--mono);
+      font-size: 13px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    h1,
+    h2,
+    h3 {
+      margin: 0;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+
+    h1 {
+      max-width: 720px;
+      font-size: clamp(36px, 7vw, 64px);
+      font-weight: 550;
+    }
+
+    h2 {
+      font-size: 28px;
+      font-weight: 550;
+    }
+
+    h3 {
+      margin-top: var(--space-5);
+      font-size: 19px;
+      font-weight: 600;
+    }
+
+    .lede {
+      max-width: 700px;
+      margin: var(--space-4) 0 0;
+      color: var(--muted);
+      font-size: 19px;
+    }
+
+    .top-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-3);
+      margin-top: var(--space-5);
+    }
+
+    .primary-link {
+      display: inline-block;
+      padding: 10px 20px;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #fdfcff;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background 0.2s ease, transform 0.2s ease;
+    }
+
+    .primary-link:hover {
+      background: var(--accent-dark);
+      color: #fdfcff;
+    }
+
+    .primary-link:active {
+      transform: scale(0.98);
+    }
+
+    .secondary-link {
+      display: inline-block;
+      padding: 9px 19px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    section {
+      scroll-margin-top: var(--space-5);
+      padding-top: var(--space-7);
+    }
+
+    section + section {
+      margin-top: var(--space-6);
+      border-top: 1px solid var(--border);
+    }
+
+    p,
+    ul,
+    ol {
+      max-width: 72ch;
+    }
+
+    li + li {
+      margin-top: var(--space-2);
+    }
+
+    .callout {
+      max-width: 72ch;
+      margin: var(--space-5) 0;
+      padding: var(--space-4);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .callout strong {
+      display: block;
+      margin-bottom: var(--space-1);
+    }
+
+    .callout.warning {
+      border-color: #d8bd82;
+      background: var(--warning-soft);
+      color: #5f4314;
+    }
+
+    .callout.success {
+      border-color: #a8cfb5;
+      background: var(--success-soft);
+      color: #214f32;
+    }
+
+    .callout.danger {
+      border-color: #dfb2b2;
+      background: var(--danger-soft);
+      color: #772727;
+    }
+
+    .checklist {
+      display: grid;
+      gap: var(--space-3);
+      max-width: 74ch;
+      margin: var(--space-5) 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .checklist label {
+      display: grid;
+      grid-template-columns: 24px 1fr;
+      gap: var(--space-3);
+      align-items: start;
+      cursor: pointer;
+    }
+
+    .checklist input {
+      width: 20px;
+      height: 20px;
+      margin-top: 2px;
+      accent-color: var(--accent);
+    }
+
+    .checklist input:checked + span {
+      color: var(--faint);
+      text-decoration: line-through;
+      text-decoration-thickness: 1px;
+    }
+
+    .step {
+      display: grid;
+      grid-template-columns: 40px minmax(0, 1fr);
+      gap: var(--space-4);
+      margin-top: var(--space-5);
+    }
+
+    .step-number {
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      border: 1px solid var(--border);
+      border-radius: 50%;
+      background: var(--surface);
+      color: var(--accent-dark);
+      font-family: var(--mono);
+      font-size: 14px;
+    }
+
+    .step h3 {
+      margin-top: 6px;
+    }
+
+    .table-wrap {
+      max-width: 100%;
+      margin: var(--space-5) 0;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th,
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--surface-strong);
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    code,
+    pre {
+      font-family: var(--mono);
+    }
+
+    code {
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: var(--surface-strong);
+      font-size: 0.9em;
+    }
+
+    .code-block {
+      position: relative;
+      max-width: 100%;
+      margin: var(--space-4) 0;
+    }
+
+    pre {
+      margin: 0;
+      padding: var(--space-5);
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: #24231f;
+      color: #f2f0e9;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    details {
+      max-width: 100%;
+      margin: var(--space-4) 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+
+    summary {
+      padding: var(--space-4);
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    details > div {
+      padding: 0 var(--space-4) var(--space-4);
+    }
+
+    .field-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-3) var(--space-5);
+      max-width: 72ch;
+      padding: 0;
+      list-style: none;
+    }
+
+    .field-list li {
+      margin: 0;
+      padding-bottom: var(--space-2);
+      border-bottom: 1px solid var(--border);
+    }
+
+    footer {
+      margin-top: var(--space-7);
+      padding-top: var(--space-5);
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    @media (max-width: 900px) {
+      .page {
+        grid-template-columns: 1fr;
+        width: min(820px, calc(100% - 32px));
+        padding-top: var(--space-5);
+      }
+
+      .sidebar {
+        position: static;
+      }
+
+      nav {
+        display: none;
+      }
+
+      .progress-panel {
+        margin-bottom: 0;
+      }
+
+      .field-list {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+
+      * {
+        transition: none !important;
+      }
+    }
+
+    @media print {
+      body {
+        background: #faf9f6;
+        font-size: 11pt;
+      }
+
+      .page {
+        display: block;
+        width: 100%;
+        padding: 0;
+      }
+
+      .sidebar,
+      .top-actions,
+      .copy-button {
+        display: none;
+      }
+
+      section {
+        break-inside: avoid;
+        padding-top: 20px;
+      }
+
+      details {
+        break-inside: avoid;
+      }
+
+      details > div {
+        display: block;
+      }
+
+      pre {
+        white-space: pre-wrap;
+        color: var(--text);
+        background: var(--surface-strong);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">TR</div>
+        <div>
+          <strong>Transcriber</strong>
+          <span>Validation runbook</span>
+        </div>
+      </div>
+
+      <div class="progress-panel">
+        <div class="progress-line">
+          <span>Runbook progress</span>
+          <span id="progress-count">0 / 0</span>
+        </div>
+        <div class="progress-track" aria-hidden="true">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+        <button class="reset-button" id="reset-progress" type="button">Reset checks</button>
+      </div>
+
+      <nav aria-label="Runbook sections">
+        <a href="#before-you-start">1. Before you start</a>
+        <a href="#prepare-machines">2. Prepare machines</a>
+        <a href="#prepare-corpus">3. Prepare recordings</a>
+        <a href="#automated-checks">4. Automated checks</a>
+        <a href="#test-matrix">5. Test matrix</a>
+        <a href="#run-one-test">6. Run one test</a>
+        <a href="#special-tests">7. Special tests</a>
+        <a href="#privacy-licence">8. Privacy and licence</a>
+        <a href="#decide">9. Decide the result</a>
+        <a href="#harness">Appendix: harness</a>
+      </nav>
+    </aside>
+
+    <main>
+      <header>
+        <p class="eyebrow">Human acceptance guide</p>
+        <h1>Validate Transcriber before release</h1>
+        <p class="lede">
+          Work through this page on Windows and Linux. Record every run in the
+          CSV. A missing result is not a pass, and this runbook never promotes a
+          model automatically.
+        </p>
+        <div class="top-actions">
+          <a class="primary-link" href="validation-results-template.csv" download>Download results CSV</a>
+          <a class="secondary-link" href="model-validation.md">Read the formal rules</a>
+        </div>
+      </header>
+
+      <section id="before-you-start">
+        <p class="eyebrow">Step 1</p>
+        <h2>Before you start</h2>
+        <div class="callout danger">
+          <strong>Do not use confidential or private recordings.</strong>
+          Use only public-domain, properly licensed or explicitly consented audio.
+          Do not commit recordings, model files, tokens or result files containing
+          sensitive speech.
+        </div>
+        <ul class="checklist">
+          <li><label><input type="checkbox" data-check="scope-branch"><span>Confirm the build comes from the intended feature commit, not <code>master</code> or an older installer.</span></label></li>
+          <li><label><input type="checkbox" data-check="scope-csv"><span>Make a working copy of <code>validation-results-template.csv</code> outside the repository.</span></label></li>
+          <li><label><input type="checkbox" data-check="scope-folder"><span>Create an evidence folder outside the repository for transcripts, screenshots, logs and JSON results.</span></label></li>
+          <li><label><input type="checkbox" data-check="scope-tester"><span>Enter the tester, date, application commit and package source in the CSV before running tests.</span></label></li>
+          <li><label><input type="checkbox" data-check="scope-rules"><span>Agree that Candidate and Experimental models stay unchanged unless every required evidence item passes.</span></label></li>
+        </ul>
+      </section>
+
+      <section id="prepare-machines">
+        <p class="eyebrow">Step 2</p>
+        <h2>Prepare the test machines</h2>
+        <p>Use real installed packages. Development runs are useful for diagnosis but do not replace installed-app results.</p>
+
+        <div class="step">
+          <div class="step-number">1</div>
+          <div>
+            <h3>Windows x64</h3>
+            <p>Install the GitHub Actions Windows artifact. Record the Windows version, CPU, RAM, GPU name and driver version.</p>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step-number">2</div>
+          <div>
+            <h3>Linux x64</h3>
+            <p>Run the GitHub Actions AppImage. Record the distribution, kernel, CPU, RAM, GPU name and driver version.</p>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step-number">3</div>
+          <div>
+            <h3>Check both backends</h3>
+            <p>Each machine needs a CPU run and a physical Vulkan GPU run. Software devices such as llvmpipe do not count as physical Vulkan evidence.</p>
+          </div>
+        </div>
+
+        <ul class="checklist">
+          <li><label><input type="checkbox" data-check="machine-win"><span>Windows x64 installed package is ready.</span></label></li>
+          <li><label><input type="checkbox" data-check="machine-win-vulkan"><span>Windows has a physical Vulkan device and current driver.</span></label></li>
+          <li><label><input type="checkbox" data-check="machine-linux"><span>Linux x64 AppImage is ready.</span></label></li>
+          <li><label><input type="checkbox" data-check="machine-linux-vulkan"><span>Linux has a physical Vulkan device and current driver.</span></label></li>
+          <li><label><input type="checkbox" data-check="machine-specs"><span>Machine specifications are recorded in the CSV notes.</span></label></li>
+        </ul>
+      </section>
+
+      <section id="prepare-corpus">
+        <p class="eyebrow">Step 3</p>
+        <h2>Prepare the recordings</h2>
+        <p>
+          Use LibriSpeech and Google FLEURS where practical. Keep a source URL,
+          licence, original recording ID, speaker ID and reference transcript for
+          every fixture. Convert test audio to 16 kHz mono WAV.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Fixture</th>
+                <th>What to include</th>
+                <th>What it tests</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Short</td>
+                <td>One natural utterance, 8 to 15 seconds</td>
+                <td>Basic text, language, timing and cancellation</td>
+              </tr>
+              <tr>
+                <td>10 minute</td>
+                <td>Silence, long pauses, names, numbers and repeated phrases</td>
+                <td>Ordinary omissions and repetitions</td>
+              </tr>
+              <tr>
+                <td>60 minute</td>
+                <td>Deterministic multi-speaker sequence</td>
+                <td>Long audio, peak memory and cancellation</td>
+              </tr>
+              <tr>
+                <td>120 minute</td>
+                <td>The 60-minute material with a second speaker order</td>
+                <td>Worker reuse, sustained memory and leaks</td>
+              </tr>
+              <tr>
+                <td>Two speakers</td>
+                <td>Overlap and quick turn changes</td>
+                <td>Word timing and pyannote comparison</td>
+              </tr>
+              <tr>
+                <td>Four speakers</td>
+                <td>Overlap, short turns and distinct voices</td>
+                <td>Harder pyannote comparison</td>
+              </tr>
+              <tr>
+                <td>MedASR limits</td>
+                <td>One 399-second file and one 401-second file</td>
+                <td>Accept below the limit, reject above it</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Required language coverage</h3>
+        <ul>
+          <li>English: British, American and non-native accents.</li>
+          <li>Multilingual: English, German, Spanish and French.</li>
+          <li>One language outside Canary's supported translation set, such as Mandarin Chinese.</li>
+        </ul>
+
+        <details>
+          <summary>Commands for audio conversion and checksums</summary>
+          <div>
+            <p>Convert to the format used by the inference pipeline:</p>
+            <div class="code-block">
+              <button class="copy-button" type="button">Copy</button>
+              <pre><code>ffmpeg -i INPUT -ar 16000 -ac 1 -c:a pcm_s16le OUTPUT.wav</code></pre>
+            </div>
+            <p>Linux checksum:</p>
+            <div class="code-block">
+              <button class="copy-button" type="button">Copy</button>
+              <pre><code>sha256sum OUTPUT.wav</code></pre>
+            </div>
+            <p>Windows PowerShell checksum:</p>
+            <div class="code-block">
+              <button class="copy-button" type="button">Copy</button>
+              <pre><code>Get-FileHash OUTPUT.wav -Algorithm SHA256</code></pre>
+            </div>
+          </div>
+        </details>
+
+        <ul class="checklist">
+          <li><label><input type="checkbox" data-check="corpus-sources"><span>Every recording has a lawful source record and licence.</span></label></li>
+          <li><label><input type="checkbox" data-check="corpus-reference"><span>Every quality fixture has an exact reference transcript.</span></label></li>
+          <li><label><input type="checkbox" data-check="corpus-sha"><span>Every WAV has a recorded SHA-256 checksum.</span></label></li>
+          <li><label><input type="checkbox" data-check="corpus-lengths"><span>Short, 10-minute, 60-minute and 120-minute fixtures are ready.</span></label></li>
+          <li><label><input type="checkbox" data-check="corpus-language"><span>All required languages and English accents are represented.</span></label></li>
+          <li><label><input type="checkbox" data-check="corpus-speakers"><span>Two-speaker and four-speaker fixtures are ready.</span></label></li>
+          <li><label><input type="checkbox" data-check="corpus-med"><span>MedASR 399-second and 401-second fixtures are ready.</span></label></li>
+        </ul>
+      </section>
+
+      <section id="automated-checks">
+        <p class="eyebrow">Step 4</p>
+        <h2>Run the automated checks</h2>
+        <p>Run these from the repository checkout at the exact commit being tested. Record each result in the CSV.</p>
+
+        <h3>JavaScript suite</h3>
+        <div class="code-block">
+          <button class="copy-button" type="button">Copy</button>
+          <pre><code>for test_file in scripts/test-*.js; do node "$test_file" || exit 1; done</code></pre>
+        </div>
+
+        <h3>Runtime package checks</h3>
+        <div class="code-block">
+          <button class="copy-button" type="button">Copy</button>
+          <pre><code>node scripts/verify-transcribe-runtime.js win32-x64
+node scripts/verify-transcribe-runtime.js linux-x64</code></pre>
+        </div>
+
+        <h3>Python audio loading</h3>
+        <div class="code-block">
+          <button class="copy-button" type="button">Copy</button>
+          <pre><code>python3 scripts/test-audio-load.py</code></pre>
+        </div>
+
+        <div class="callout warning">
+          <strong>If the Python check reports that torch is missing, stop the pyannote tests.</strong>
+          Install the documented pyannote dependencies first. Do not mark the check as passed or not applicable.
+        </div>
+
+        <ul class="checklist">
+          <li><label><input type="checkbox" data-check="auto-js"><span>Every JavaScript test script passed.</span></label></li>
+          <li><label><input type="checkbox" data-check="auto-runtime-win"><span>Windows transcribe.cpp runtime verification passed.</span></label></li>
+          <li><label><input type="checkbox" data-check="auto-runtime-linux"><span>Linux transcribe.cpp runtime verification passed.</span></label></li>
+          <li><label><input type="checkbox" data-check="auto-python"><span>Python audio loading passed with torch installed.</span></label></li>
+        </ul>
+      </section>
+
+      <section id="test-matrix">
+        <p class="eyebrow">Step 5</p>
+        <h2>Work through the model matrix</h2>
+        <p>
+          Use one CSV row for every model, fixture, platform and backend combination.
+          Start with short CPU runs, then move to long audio and Vulkan. If a short
+          run fails badly, record the failure before spending time on longer runs.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Model ID</th>
+                <th>Status</th>
+                <th>Required focus</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>small</code></td>
+                <td>Recommended baseline</td>
+                <td>Full corpus, multilingual transcription, timing, CPU and Vulkan</td>
+              </tr>
+              <tr>
+                <td><code>large-v3</code></td>
+                <td>Recommended baseline</td>
+                <td>Accuracy, translation, long audio, memory, CPU and Vulkan</td>
+              </tr>
+              <tr>
+                <td><code>parakeet-tdt-ctc-110m</code></td>
+                <td>Candidate</td>
+                <td>English omissions, word timing, long audio and package matrix</td>
+              </tr>
+              <tr>
+                <td><code>moonshine-tiny</code></td>
+                <td>Candidate</td>
+                <td>English omissions and long audio; plain text only</td>
+              </tr>
+              <tr>
+                <td><code>nemotron-3.5-0.6b</code></td>
+                <td>Candidate</td>
+                <td>Languages, word timing, memory, licence and long audio</td>
+              </tr>
+              <tr>
+                <td><code>qwen3-asr-0.6b</code></td>
+                <td>Experimental</td>
+                <td>Automatic language handling, long audio and packages</td>
+              </tr>
+              <tr>
+                <td><code>canary-180m-flash</code></td>
+                <td>Experimental</td>
+                <td>Language selection, translation pairs, long audio and packages</td>
+              </tr>
+              <tr>
+                <td><code>medasr</code></td>
+                <td>Experimental</td>
+                <td>English medical dictation, 399/401-second boundary and licence</td>
+              </tr>
+              <tr>
+                <td><code>moss-transcribe-diarize</code></td>
+                <td>Deferred</td>
+                <td>Record as unavailable. Do not download or run with runtime 0.1.3.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Minimum package coverage</h3>
+        <ul class="checklist">
+          <li><label><input type="checkbox" data-check="matrix-win-cpu"><span>Windows x64 CPU: Whisper Small, Whisper Large v3, Parakeet and Moonshine completed ordinary transcription.</span></label></li>
+          <li><label><input type="checkbox" data-check="matrix-win-vk"><span>Windows x64 Vulkan: the same core models completed ordinary transcription.</span></label></li>
+          <li><label><input type="checkbox" data-check="matrix-linux-cpu"><span>Linux x64 CPU: the same core models completed ordinary transcription.</span></label></li>
+          <li><label><input type="checkbox" data-check="matrix-linux-vk"><span>Linux x64 Vulkan: the same core models completed ordinary transcription.</span></label></li>
+          <li><label><input type="checkbox" data-check="matrix-long"><span>All available Candidate and Experimental models completed the applicable 10, 60 and 120-minute fixtures.</span></label></li>
+          <li><label><input type="checkbox" data-check="matrix-moss"><span>MOSS is shown as deferred and unavailable.</span></label></li>
+        </ul>
+      </section>
+
+      <section id="run-one-test">
+        <p class="eyebrow">Step 6</p>
+        <h2>How to run one test</h2>
+        <p>Repeat this exact sequence for each row in your matrix.</p>
+
+        <div class="step">
+          <div class="step-number">1</div>
+          <div>
+            <h3>Fill in the identity fields first</h3>
+            <p>Record test ID, commit, package source, platform, backend, GPU, model, fixture, duration, language and job mode.</p>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step-number">2</div>
+          <div>
+            <h3>Start from a known state</h3>
+            <p>Open Transcriber, choose CPU or Vulkan in Settings, choose the model, confirm the job options and add one fixture. Record whether the model was already downloaded.</p>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step-number">3</div>
+          <div>
+            <h3>Run and observe</h3>
+            <p>Start transcription. Record load time, total wall time, peak RAM, peak GPU memory and the backend reported by the app or log.</p>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step-number">4</div>
+          <div>
+            <h3>Compare the transcript</h3>
+            <p>Save the output. Compare it with the reference. Record WER, CER, missing spans, repeated spans and invented spans. Include start and end times where timings exist.</p>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step-number">5</div>
+          <div>
+            <h3>Check timing honestly</h3>
+            <p>Record segment and word timing coverage only when the model returned it. Do not enter zero timestamps or empty arrays for a capability the model does not have.</p>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step-number">6</div>
+          <div>
+            <h3>Check cleanup</h3>
+            <p>After the run, confirm no worker remains after the app closes and no new temporary file remains. The 120-minute test must show no leak.</p>
+          </div>
+        </div>
+
+        <div class="step">
+          <div class="step-number">7</div>
+          <div>
+            <h3>Make a human decision</h3>
+            <p>Set the result to Pass, Fail, Blocked or Not applicable. Explain failures and borderline output in Notes. Link the saved transcript or harness JSON.</p>
+          </div>
+        </div>
+
+        <div class="callout success">
+          <strong>A pass needs evidence.</strong>
+          A completed process with no crash is not enough. The transcript, timing,
+          resource use, cancellation and cleanup must meet the expected result.
+        </div>
+      </section>
+
+      <section id="special-tests">
+        <p class="eyebrow">Step 7</p>
+        <h2>Run the special tests</h2>
+
+        <h3>Cancellation</h3>
+        <ol>
+          <li>Start a 60-minute or 120-minute transcription.</li>
+          <li>Wait until model inference has started, not merely FFmpeg conversion.</li>
+          <li>Press Cancel and time how long useful work continues.</li>
+          <li>Pass only if useful work stops within 2 seconds.</li>
+          <li>Start another short job and confirm the application recovers.</li>
+        </ol>
+
+        <h3>Vulkan to CPU fallback</h3>
+        <ol>
+          <li>First prove that a normal Vulkan run works on the physical GPU.</li>
+          <li>Use the maintainer-provided controlled failure method on a disposable installed or unpacked copy. Do not damage the only installation.</li>
+          <li>Start one job with Vulkan selected.</li>
+          <li>Confirm exactly one retry occurs on CPU and produces a usable transcript.</li>
+          <li>Confirm the next job uses the safe backend state and does not loop retries.</li>
+        </ol>
+        <div class="callout warning">
+          <strong>Do not improvise by changing drivers or deleting system files.</strong>
+          If no controlled failure method is available for the package, record the
+          check as Blocked and keep the release gate open.
+        </div>
+
+        <h3>MedASR queue continuation</h3>
+        <ol>
+          <li>Select MedASR and add the 401-second fixture followed by a valid short medical fixture.</li>
+          <li>Confirm the first item is rejected with a clear duration explanation.</li>
+          <li>Confirm the second item still runs and produces a transcript.</li>
+          <li>Run the separate 399-second fixture and confirm it is accepted.</li>
+        </ol>
+
+        <h3>Pyannote speaker labels</h3>
+        <div class="code-block">
+          <button class="copy-button" type="button">Copy</button>
+          <pre><code>python3 scripts/test-diarize-pipeline.py --hf-token "$HF_TOKEN" --audio PATH_TO_SPEAKER_FIXTURE.wav</code></pre>
+        </div>
+        <ol>
+          <li>Run the two-speaker fixture through the retained Whisper workflow.</li>
+          <li>Run the four-speaker fixture through the retained Whisper workflow.</li>
+          <li>For each new model with validated word timing, repeat both fixtures.</li>
+          <li>Compare speaker turns with the Whisper baseline.</li>
+          <li>Enable pyannote for the model only if both comparisons pass and quality is no worse than Whisper.</li>
+        </ol>
+
+        <h3>GUI and CLI agreement</h3>
+        <ul>
+          <li>Confirm both list the same 19 models, statuses and capabilities.</li>
+          <li>Try the same invalid translation, language, speaker and repetition options in both.</li>
+          <li>Confirm both reject them with the same validation code and meaning.</li>
+          <li>Confirm CLI JSON names the selected model and engine and omits unsupported detail.</li>
+        </ul>
+
+        <ul class="checklist">
+          <li><label><input type="checkbox" data-check="special-cancel"><span>Cancellation stops within 2 seconds and the next job works.</span></label></li>
+          <li><label><input type="checkbox" data-check="special-fallback"><span>Controlled Vulkan failure retries once on CPU.</span></label></li>
+          <li><label><input type="checkbox" data-check="special-med"><span>MedASR 399/401-second behaviour and queue continuation pass.</span></label></li>
+          <li><label><input type="checkbox" data-check="special-two"><span>Two-speaker pyannote comparison is recorded.</span></label></li>
+          <li><label><input type="checkbox" data-check="special-four"><span>Four-speaker pyannote comparison is recorded.</span></label></li>
+          <li><label><input type="checkbox" data-check="special-cli"><span>GUI and CLI catalogue and validation behaviour agree.</span></label></li>
+          <li><label><input type="checkbox" data-check="special-copy"><span>Copy and text save work for plain and speaker-labelled results.</span></label></li>
+        </ul>
+      </section>
+
+      <section id="privacy-licence">
+        <p class="eyebrow">Step 8</p>
+        <h2>Check privacy, downloads and licences</h2>
+
+        <h3>Offline inference</h3>
+        <ol>
+          <li>Download every asset needed for the chosen job.</li>
+          <li>Close and reopen the app, then wait for any startup update check to finish.</li>
+          <li>Start network observation with TCPView or Resource Monitor on Windows, or <code>ss -tpn</code> on Linux.</li>
+          <li>Run transcription without opening the model chooser or starting a download.</li>
+          <li>Record every connection. Pass only if inference makes no network connection.</li>
+          <li>Repeat once with the network disconnected to prove the job has no online dependency.</li>
+        </ol>
+
+        <h3>Download safety</h3>
+        <ul>
+          <li>Download a public model and confirm it remains after restart.</li>
+          <li>Download gated MedASR with a valid Hugging Face token.</li>
+          <li>Confirm the token never appears in the application log, terminal output or result files.</li>
+          <li>Confirm a failed or interrupted download leaves no usable partial model.</li>
+        </ul>
+
+        <h3>Human licence review</h3>
+        <ul>
+          <li>Open every model's Details view.</li>
+          <li>Compare the displayed source, revision, licence and attribution with the pinned upstream record.</li>
+          <li>Pay particular attention to Nemotron, gated MedASR and deferred MOSS.</li>
+          <li>Record the reviewer and date. Do not treat an automated string test as the human review.</li>
+        </ul>
+
+        <ul class="checklist">
+          <li><label><input type="checkbox" data-check="privacy-observe"><span>No inference network connection was observed after assets were installed.</span></label></li>
+          <li><label><input type="checkbox" data-check="privacy-offline"><span>Transcription completed with the network disconnected.</span></label></li>
+          <li><label><input type="checkbox" data-check="privacy-token"><span>No Hugging Face token appeared in logs or results.</span></label></li>
+          <li><label><input type="checkbox" data-check="privacy-download"><span>Downloads persist and interrupted downloads clean up safely.</span></label></li>
+          <li><label><input type="checkbox" data-check="privacy-licence"><span>Licence, source and attribution review is complete for every available model.</span></label></li>
+        </ul>
+      </section>
+
+      <section id="decide">
+        <p class="eyebrow">Step 9</p>
+        <h2>Decide whether validation passed</h2>
+
+        <h3>Mark an individual run Pass only when</h3>
+        <ul>
+          <li>The expected transcript behaviour occurred.</li>
+          <li>No material passage was silently omitted or invented.</li>
+          <li>Timing data is present only where the model supports it.</li>
+          <li>Memory stayed within the guidance shown to users.</li>
+          <li>Cancellation and cleanup met their gates where applicable.</li>
+          <li>The transcript, log or JSON evidence has been saved.</li>
+        </ul>
+
+        <h3>Mark the release Ready only when</h3>
+        <ul>
+          <li>Every applicable CSV row is Pass or has an accepted, documented Not applicable reason.</li>
+          <li>Windows and Linux CPU/Vulkan installed-app coverage is complete.</li>
+          <li>The long-audio, pyannote, fallback, privacy and licence gates are complete.</li>
+          <li>No Candidate or Experimental status was changed without all of its named evidence IDs.</li>
+          <li>Failures have a linked issue or are fixed and rerun.</li>
+        </ul>
+
+        <div class="callout warning">
+          <strong>Blocked is not Pass.</strong>
+          Missing hardware, credentials, recordings or human review keeps the
+          corresponding gate open. Leave the model status unchanged.
+        </div>
+
+        <ul class="checklist">
+          <li><label><input type="checkbox" data-check="decision-csv"><span>Every required run has a CSV row and evidence path.</span></label></li>
+          <li><label><input type="checkbox" data-check="decision-failures"><span>Every failure or blocked result has an explanation and owner.</span></label></li>
+          <li><label><input type="checkbox" data-check="decision-evidence"><span>Every proposed promotion has all named evidence IDs marked Pass.</span></label></li>
+          <li><label><input type="checkbox" data-check="decision-review"><span>A second person reviewed the results and licence decisions.</span></label></li>
+          <li><label><input type="checkbox" data-check="decision-signoff"><span>The final release decision and date are recorded.</span></label></li>
+        </ul>
+      </section>
+
+      <section id="harness">
+        <p class="eyebrow">Appendix</p>
+        <h2>Use the model validation harness</h2>
+        <p>
+          The harness runs transcribe.cpp models, verifies checksums, records text
+          metrics, timings, memory, cancellation and leaks, and writes JSON outside
+          the repository. It does not run Whisper and never changes catalogue status.
+        </p>
+
+        <details>
+          <summary>Example local manifest</summary>
+          <div>
+            <p>Save a manifest outside the repository and replace every example path, checksum, transcript and assessment.</p>
+            <div class="code-block">
+              <button class="copy-button" type="button">Copy</button>
+              <pre><code>{
+  "models": [
+    {
+      "id": "moonshine-tiny",
+      "path": "C:/validation/models/moonshine-tiny-Q8_0.gguf"
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "librispeech-short-en-us",
+      "sourceId": "librispeech",
+      "audioPath": "C:/validation/audio/librispeech-short.wav",
+      "sha256": "REPLACE_WITH_AUDIO_SHA256",
+      "durationRole": "short",
+      "referenceTranscript": "REPLACE WITH THE EXACT REFERENCE",
+      "tempDirectories": ["C:/validation/temp"],
+      "evidenceIds": ["moonshine-english-omission"],
+      "cancellation": {
+        "enabled": true,
+        "cancelAfterMs": 100,
+        "maxLatencyMs": 2000
+      },
+      "assessment": {
+        "passed": true,
+        "notes": "REPLACE WITH HUMAN ASSESSMENT"
+      }
+    }
+  ]
+}</code></pre>
+            </div>
+          </div>
+        </details>
+
+        <h3>Run it</h3>
+        <div class="code-block">
+          <button class="copy-button" type="button">Copy</button>
+          <pre><code>node scripts/run-model-validation.js --manifest PATH_TO_LOCAL_MANIFEST.json --output PATH_TO_RESULT.json</code></pre>
+        </div>
+        <p>Limit a large manifest to one or more models with repeated <code>--model</code> options:</p>
+        <div class="code-block">
+          <button class="copy-button" type="button">Copy</button>
+          <pre><code>node scripts/run-model-validation.js --manifest PATH_TO_LOCAL_MANIFEST.json --model parakeet-tdt-ctc-110m --model moonshine-tiny</code></pre>
+        </div>
+
+        <h3>Copy these values into the CSV</h3>
+        <ul class="field-list">
+          <li>Application commit</li>
+          <li>Source and model checksums</li>
+          <li>Backend</li>
+          <li>WER and CER</li>
+          <li>Missing, repeated and invented words</li>
+          <li>Wall and load times</li>
+          <li>Peak worker RAM</li>
+          <li>Cancellation latency</li>
+          <li>Temporary-file delta</li>
+          <li>Worker leak result</li>
+          <li>Evidence IDs</li>
+          <li>Human assessment</li>
+        </ul>
+      </section>
+
+      <footer>
+        <p>
+          Page design: utilitarian, calm and auditable. It uses Transcriber's local
+          DM Sans and DM Mono fonts, product colours, normal density, restrained
+          borders and print-safe layout. Checklist state is stored only in this
+          browser's local storage.
+        </p>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      var storageKey = "transcriber-validation-runbook-v1";
+      var checks = Array.from(document.querySelectorAll("[data-check]"));
+      var progressCount = document.getElementById("progress-count");
+      var progressFill = document.getElementById("progress-fill");
+      var resetButton = document.getElementById("reset-progress");
+
+      function readState() {
+        try {
+          return JSON.parse(localStorage.getItem(storageKey) || "{}");
+        } catch (_) {
+          return {};
+        }
+      }
+
+      function writeState() {
+        var state = {};
+        checks.forEach(function (input) {
+          state[input.dataset.check] = input.checked;
+        });
+        localStorage.setItem(storageKey, JSON.stringify(state));
+      }
+
+      function updateProgress() {
+        var complete = checks.filter(function (input) { return input.checked; }).length;
+        var percent = checks.length ? Math.round((complete / checks.length) * 100) : 0;
+        progressCount.textContent = complete + " / " + checks.length;
+        progressFill.style.width = percent + "%";
+      }
+
+      var saved = readState();
+      checks.forEach(function (input) {
+        input.checked = saved[input.dataset.check] === true;
+        input.addEventListener("change", function () {
+          writeState();
+          updateProgress();
+        });
+      });
+
+      resetButton.addEventListener("click", function () {
+        if (!window.confirm("Clear every saved checklist tick on this page?")) return;
+        checks.forEach(function (input) { input.checked = false; });
+        writeState();
+        updateProgress();
+      });
+
+      document.querySelectorAll(".copy-button").forEach(function (button) {
+        button.addEventListener("click", function () {
+          var code = button.parentElement.querySelector("code").textContent;
+          navigator.clipboard.writeText(code).then(function () {
+            var oldLabel = button.textContent;
+            button.textContent = "Copied";
+            window.setTimeout(function () { button.textContent = oldLabel; }, 1200);
+          });
+        });
+      });
+
+      updateProgress();
+    }());
+  </script>
+</body>
+</html>
