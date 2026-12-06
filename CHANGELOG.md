@@ -6,6 +6,42 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- GUI Whisper downloads use a writable model folder with bundled fallback. Downloads can be cancelled and install only after completion; CLI models remain in repository `models/`.
+- Structured GUI transcript results preserve Unknown labels, timing evidence and fallback warnings. CLI text/JSON output and the string IPC response remain compatible.
+- Deterministic, tensor maths and real Electron test categories, isolated CLI pipeline fixtures, and reproducible speaker-assignment parity benchmarks.
+
+- Local word alignment of the existing Whisper transcript as part of speaker labelling. Settings has one **Label speakers** switch, available once both the speaker model and the word alignment model are downloaded; one **Download speaker models** button fetches whichever is missing. CLI `--diarize` matches the app; `--alignment whisper` remains for evaluation.
+- Explicit speaker and alignment model downloads in Settings or `scripts/setup-diarization.py`; `TRANSCRIBER_PYTHON` selects the interpreter.
+- JSON speaker attribution evidence, word timing sources, alignment status and regular/exclusive speaker timelines, while retaining `whisper`, `diarize` and `merged`.
+
+### Changed
+
+- Queue results and errors remain until removed or cleared; cancellation keeps unstarted files pending, and files added during a batch wait for the next run.
+- Multilingual Whisper models detect the spoken language; English-only models select English explicitly in all output modes.
+- Logs have memory and file limits. Closing the app or installing an update cancels active work and waits for child processes, temporary files and logs to finish.
+- Build/setup/release dependency handling pins Whisper source and archive identity, verifies FFmpeg before extraction, installs the hash-checked default model atomically and refuses unknown build caches.
+- Speaker assignment uses interval searches that preserve the existing results, including overlap, gap and tie rules when word times go backwards.
+
+- Speaker labelling needs one requirements file: transformers 4.57.6 moved into `lib/requirements.txt` and `lib/requirements-alignment.txt` was removed.
+- Diarised jobs keep flash attention and no longer use DTW by default; word timing comes from forced alignment. DTW is now an explicit, evaluation-only CLI `--dtw` option after the tuning episode lost two interview clips with DTW and took 35% longer.
+- Optional speaker diarisation uses pyannote.audio 4.0.7 and Community-1 with its exclusive timeline for word assignment. Python packages are pinned; Python 3.10 to 3.13 is the supported setup.
+- Speaker and alignment inference load prepared local caches with telemetry disabled. Tokens are used only during setup and are no longer saved; the CLI's old `--hf-token` option is ignored.
+- Alignment setup warns about the non-commercial fr/de/es/it model licences.
+- Word alignment no longer needs the WhisperX package or NLTK's Punkt data. Its path search is adapted into `lib/alignment_core.py` with the WhisperX and TorchAudio notices kept; the 41 language models and their caches are unchanged. The requirements now add transformers 4.57.6 instead of whisperx 3.8.6, so a clean install skips WhisperX, NLTK, faster-whisper, CTranslate2, ONNX Runtime, torchvision and other unused packages (470 MB less on the tested Linux CUDA setup). Existing environments are not changed.
+- Alignment labels words with no characters the model knows (digits, symbols) `interpolated` instead of `measured`, and multi-character Japanese/Chinese words are matched to their own characters rather than lost (covered by synthetic tests; not yet checked on real Japanese or Chinese audio). The provider is reported as `transcriber-align`; older saved WhisperX results still load.
+
+### Fixed
+
+- The first speaker model download on Windows without Developer Mode could fail with `WinError 1314`; the download now uses one worker so huggingface_hub's symlink check cannot race.
+- Setup progress no longer spins at 100% after a successful download, and controls with the `hidden` attribute (setup blocks, Cancel, the timer) no longer show when they should be hidden.
+- Completed in-app model/font disclosures, distinguished optional downloaded assets, and recorded the unresolved FFmpeg source-delivery requirements.
+- Excluded local credentials, environments and benchmark recordings from packaged app files.
+- Requested DTW timing now disables flash attention and uses validated token anchors; unsupported DTW falls back with a recorded reason.
+- Speaker merging preserves supported short replies, overlap evidence and Unknown labels instead of rewriting them during cleanup.
+
+
 ## [0.3.3] - 2026-10-14
 
 ### Changed

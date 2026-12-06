@@ -7,8 +7,8 @@
  * in extraResources (which would move JS modules outside the asar, causing
  * "cannot find module" errors in packaged builds).
  *
- * Catches the class of bug where lib JS files are accidentally excluded
- * from the asar.
+ * Catches JS files accidentally excluded from the asar and private local
+ * files accidentally included in it.
  *
  * Usage:
  *     node scripts/test-packaging.js
@@ -121,6 +121,47 @@ test('lib/diarize.py IS in extraResources (needed for Python subprocess)', () =>
   assert(hasPy, 'lib/diarize.py must be in extraResources for Python spawn to access it');
 });
 
+test('Python helpers and requirements are packaged individually', () => {
+  const patterns = parseExtraResources(path.join(ROOT, 'electron-builder.yml'));
+  const want = ['lib/diarize.py', 'lib/requirements.txt', 'lib/align.py',
+    'lib/alignment_models.py', 'lib/alignment_core.py', 'lib/pcm_audio.py',
+    'scripts/setup-diarization.py'];
+  for (const w of want) {
+    assert(patterns.includes(w), `${w} must be in extraResources; got ${patterns.join(', ')}`);
+    assert(fs.existsSync(path.join(ROOT, w)), `${w} must exist`);
+  }
+  assert(!patterns.some((p) => p === 'scripts/' || p === 'scripts'), 'scripts/ must not be packaged wholesale');
+});
+
+test('every Python helper sibling and cited notice is packaged', () => {
+  const patterns = parseExtraResources(path.join(ROOT, 'electron-builder.yml'));
+  const siblings = ['lib/align.py', 'lib/diarize.py'].flatMap((file) => {
+    const source = fs.readFileSync(path.join(ROOT, file), 'utf-8');
+    const loaded = [...source.matchAll(/_sibling\("([a-z_]+)"\)/g)].map((m) => `lib/${m[1]}.py`);
+    assert(loaded.includes('lib/pcm_audio.py'), `${file} must use the shared PCM decoder`);
+    return loaded;
+  });
+  assert(siblings.includes('lib/alignment_models.py') && siblings.includes('lib/alignment_core.py'),
+    'alignment siblings must be packaged');
+  const cited = [];
+  for (const file of ['lib/alignment_core.py', 'lib/alignment_models.py']) {
+    const src = fs.readFileSync(path.join(ROOT, file), 'utf-8');
+    cited.push(...[...src.matchAll(/(lib\/third_party\/[A-Za-z0-9_.-]+\.txt)/g)].map((m) => m[1]));
+  }
+  assert(cited.length >= 2, 'alignment_core.py must cite its upstream notice files');
+  for (const file of [...new Set([...siblings, ...cited])]) {
+    assert(fs.existsSync(path.join(ROOT, file)), `${file} must exist`);
+    assert(patterns.includes(file), `${file} must be in extraResources; got ${patterns.join(', ')}`);
+  }
+  for (const [file, holder] of [['lib/third_party/whisperx-LICENSE.txt', 'Copyright (c) 2024, Max Bain'],
+    ['lib/third_party/torchaudio-LICENSE.txt', 'Copyright (c) 2017 Facebook Inc. (Soumith Chintala)']]) {
+    const text = fs.readFileSync(path.join(ROOT, file), 'utf-8');
+    assert(text.startsWith('BSD 2-Clause License') && text.includes(holder), `${file} must keep its notice`);
+    assert(text.includes('THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"'),
+      `${file} must keep the disclaimer`);
+  }
+});
+
 test('all lib JS files required by main.js are NOT individually in extraResources', () => {
   const mainJs = path.join(ROOT, 'main.js');
   const modules = findLibRequires(mainJs);
@@ -137,6 +178,37 @@ test('all lib JS files required by main.js are NOT individually in extraResource
     assert(!isExcluded,
       `${mod} is required from main.js but also listed in extraResources. ` +
       'Move it inside the asar by removing the extraResources entry.');
+  }
+});
+
+test('credentials and private working data are excluded from app files', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'electron-builder.yml'), 'utf-8');
+  const block = src.match(/^files:\n([\s\S]*?)(?=^\w+:)/m);
+  assert(block, 'files exclusions must be explicit; gitignore does not protect packaged files');
+  const patterns = [...block[1].matchAll(/^\s*-\s*["']([^"']+)["']/gm)].map(m => m[1]);
+  const included = patterns.filter(p => !p.startsWith('!'));
+  const excluded = patterns.filter(p => p.startsWith('!')).map(p => p.slice(1));
+  const selected = file => included.some(pattern => path.matchesGlob(file, pattern)) &&
+    !excluded.some(pattern => path.matchesGlob(file, pattern));
+  for (const file of ['.env', '.env.local', 'nested/.env', '.agents/envs/python',
+    '.agents/docs/private.md', 'Examples/recording.wav', 'Examples/reference.txt', '.build-whisper/samples/audio.wav',
+    '.build-vulkan/libwhisper.so', 'scratch-recording.wav']) {
+    assert(!selected(file), `${file} would enter the app archive`);
+  }
+  for (const file of ['main.js', 'preload.js', 'lib/align.py', 'lib/transcription-runner.js', 'renderer/index.html']) {
+    assert(selected(file), `${file} must remain available to package`);
+  }
+});
+
+test('bundled fonts retain their full licence and copyright notices', () => {
+  const licenses = JSON.parse(fs.readFileSync(path.join(ROOT, 'THIRD-PARTY-LICENSES.json'), 'utf-8'));
+  for (const [name, file] of [['DM Sans', 'OFL-DM-Sans.txt'], ['DM Mono', 'OFL-DM-Mono.txt']]) {
+    const text = fs.readFileSync(path.join(ROOT, 'renderer/fonts', file), 'utf-8');
+    assert(text.includes(`The ${name} Project Authors`), `${name} copyright notice missing`);
+    assert(text.includes('SIL OPEN FONT LICENSE Version 1.1'), `${name} licence missing`);
+    assert(text.includes('PERMISSION & CONDITIONS') && text.includes('DISCLAIMER'), `${name} licence is incomplete`);
+    const entry = licenses.find(lic => lic.name === name);
+    assert(entry && entry.text === text, `${name} in-app notice must retain the bundled licence`);
   }
 });
 

@@ -2,7 +2,7 @@
 
 A command-line interface to the same transcription pipeline used by the GUI: FFmpeg converts the input to 16 kHz mono WAV, whisper.cpp transcribes it, and pyannote (optional) labels speakers. No window subsystem is launched, so the CLI is suitable for headless servers, faster dev loops, and programmatic use.
 
-The CLI is an in-repo entry point. After cloning and running `scripts/setup.sh` (Linux) or `scripts/build.sh --skip-deps` (Windows), invoke it as:
+The CLI is an in-repo entry point. After cloning and preparing the platform binaries and a Whisper model (see [DEVELOPMENT.md](../DEVELOPMENT.md)), invoke it as:
 
 ```
 node cli.js <subcommand> [options]
@@ -19,7 +19,7 @@ node cli.js list-models [--json]
 node cli.js gpu-status [--json]
 ```
 
-Every subcommand accepts `--help` / `-h`.
+Every subcommand accepts `--help` / `-h`. Help succeeds without probing models or binaries, but unknown flags still produce an error even when help is present.
 
 ## Output and exit-code contract
 
@@ -42,20 +42,25 @@ Run the full pipeline on one input audio or video file.
 | `--backend auto\|cpu\|vulkan` | `auto` | Whisper backend. `auto` probes Vulkan and falls back to CPU. `cpu` skips the GPU probe entirely. |
 | `--format txt\|json` | `txt` | Output format. `txt` is plain transcript text. `json` is the full whisper JSON (segments with timestamps), augmented with speaker labels when `--diarize` is on. |
 | `--output <path>` | stdout | Write output to a file instead of stdout. |
-| `--diarize` | off | Enable pyannote speaker diarisation. Requires Python 3.9+, `pyannote.audio`, and a Hugging Face token. |
+| `--diarize` | off | Label speakers: word alignment, then Community-1 speaker diarisation, as in the app. Requires Python 3.10 to 3.13, the pinned packages and the prepared local models (see [the setup guide](diarization-setup.md)). Inference needs no token. |
+| `--alignment forced\|whisper` | `forced` with `--diarize` | Evaluation only. Word timing for speaker assignment: `forced` matches the existing words to the audio; `whisper` skips alignment and uses Whisper's own word timing. Requires `--diarize`. |
+| `--dtw` | off | Evaluation only. Opt in to experimental DTW timing. Needs `--diarize` and `--alignment whisper`; disables flash attention and can change recognised text. |
 | `--anti-corruption` | off | Enable anti-corruption sampling flags (helps with repeating-line hallucinations). |
-| `--hf-token <token>` | `$HF_TOKEN` | Hugging Face token for diarisation. Falls back to the `HF_TOKEN` env var. |
+| `--hf-token <token>` | unused | Accepted for old scripts, but ignored. Use `HF_TOKEN` only with `scripts/setup-diarization.py` to download the speaker model. |
 | `--num-speakers <n>` | auto | Hint the diariser to expect exactly n speakers. |
 | `--quiet` | off | Suppress progress output on stderr. Errors still appear. |
 | `-h`, `--help` | | Print help text and exit 0. |
+
+English-only models select English explicitly; multilingual models pass `-l auto` and detect the source language. There is no CLI source-language flag. This applies to plain text, JSON and speaker-labelled jobs.
 
 Capability detection is lazy:
 
 - `--backend cpu` skips the GPU probe.
 - The Python/pyannote probe runs only when `--diarize` is set.
-- The DTW probe runs only on the diarisation path.
+- Alignment readiness is checked whenever alignment is on (the `--diarize` default). For English-only Whisper models a missing English alignment model stops the run. For multilingual models only the packages are checked first, because the language is known only after Whisper runs; if that language's alignment model is missing, the job reports it and uses Whisper timing.
+- The DTW probe runs on the diarisation path and checks each executable for both `--dtw` and `--no-flash-attn`. Ordinary timing keeps flash attention by default. Only explicit `--dtw` enables DTW; it cannot be combined with forced alignment.
 
-Pressing Ctrl+C aborts the in-flight pipeline, cleans up the temp WAV via the existing AbortController, and exits 130. A second Ctrl+C is ignored; force-kill is not implemented in v1.
+Pressing Ctrl+C cancels capability checks or the in-flight pipeline, waits for child-process cleanup, removes the job's temporary WAV/JSON directory and exits 130. On POSIX systems cancellation targets the process group, with a five-second grace period and two seconds for forced termination; Windows uses `taskkill /T /F`. A second Ctrl+C is ignored. Native Windows process-tree checks still need to pass in Windows CI.
 
 The CLI is single-file in v1. Multi-file input is not supported; use a shell loop:
 
@@ -67,7 +72,7 @@ done
 
 ### download-model
 
-Fetch a model from Hugging Face into `models/`. No-op if the file is already on disk.
+Fetch a model from Hugging Face into the repository's `models/` folder. A nonempty existing model is a no-op; a zero-length file is unavailable and can be replaced. Downloads follow HTTPS redirects, reject failed/empty/truncated responses, and install through a unique temporary file only after the transfer finishes. A failed or cancelled transfer does not become a model. This runtime check does not establish a model's cryptographic identity. Ctrl+C cleans the partial transfer and exits 130.
 
 | Flag | Default | Description |
 |---|---|---|
@@ -108,12 +113,45 @@ JSON output with timestamps, no diarisation, written to a file:
 node cli.js transcribe lecture.m4a --model medium.en --format json --output lecture.json
 ```
 
-Diarisation, token from environment:
+To label speakers, download both models once (see
+[the setup guide](diarization-setup.md)), then transcribe offline:
 
 ```bash
-export HF_TOKEN=hf_xxx
+HF_TOKEN=hf_xxx python scripts/setup-diarization.py --alignment
 node cli.js transcribe panel.wav --diarize --num-speakers 4 --model medium.en > panel.txt
 ```
+
+`--diarize` always runs word alignment and then pyannote, as the app does,
+and stops before transcribing if the speaker model or the alignment packages
+are not ready (see the readiness rules below). For evaluation only,
+`--alignment whisper` skips alignment and assigns speakers with Whisper's own
+word timing:
+
+```bash
+node cli.js transcribe panel.wav --model small.en --diarize --alignment whisper --format json --output panel-whisper-timing.json
+```
+
+If diarisation succeeds, JSON keeps `whisper`, `diarize` (regular timeline)
+and `merged`, and adds `diarizeExclusive`, `diarizeInfo` and
+`speakerAttribution`. The latter records word timing sources, speaker
+assignment evidence, DTW status and requested/actual alignment status.
+See [the pipeline guide](diarization.md#output).
+
+If alignment fails during inference, the job reports the failure and keeps
+Whisper timing. If diarisation fails during inference, it returns plain text;
+JSON callers receive `{ "text": "..." }` with no speaker fields. Missing
+prerequisites detected before transcription produce a non-zero exit instead.
+Neither alignment nor diarisation downloads missing models during a job.
+
+To test DTW explicitly (after speaker setup):
+
+```bash
+node cli.js transcribe panel.wav --model small.en --diarize --alignment whisper --dtw --format json --output panel-dtw.json
+```
+
+DTW is off by default because disabling flash attention changed the recognised
+text and omitted short clips in the first benchmark. Check coverage as well
+as speaker error when comparing it with ordinary or forced timing.
 
 Quiet batch loop, suppress per-file progress:
 
@@ -142,8 +180,8 @@ The CLI assumes the platform binaries and any required models are already presen
 
 - `bin/<platform>/<backend>/whisper-cli[.exe]`
 - `bin/<platform>/ffmpeg[.exe]`
-- `models/<model-id>.bin` for the chosen model
+- Repository `models/<filename>` for the chosen model (for example `models/ggml-small.en.bin`; see `lib/models.js`). This is separate from the GUI's writable `app.getPath('userData')/models` folder; the GUI also falls back to its bundled `models/` files.
 
-Run `scripts/setup.sh` on Linux to fetch them, or `scripts/build.sh --skip-deps` on Windows. If a binary is missing, the CLI exits non-zero with an error naming the missing file. It does not fetch binaries itself.
+Run `scripts/setup.sh` on Linux, or follow the Windows-native setup in [DEVELOPMENT.md](../DEVELOPMENT.md#windows-native-build). `scripts/build.sh --skip-deps` verifies the existing bundled model and binary provenance before packaging; it does not fetch dependencies and refuses old caches with unknown identity. If a binary is missing, the CLI exits non-zero with an error naming the missing file. It does not fetch binaries itself.
 
-For diarisation prerequisites (Python, pyannote.audio, Hugging Face token), see [diarization-setup.md](diarization-setup.md).
+Set `TRANSCRIBER_PYTHON` to an interpreter path to use a virtual environment. For speaker and alignment packages, cache setup and the setup-only Hugging Face token, see [diarization-setup.md](diarization-setup.md).

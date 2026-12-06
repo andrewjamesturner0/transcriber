@@ -4,6 +4,30 @@ icon: assets/icon-512.png
 directories:
   output: dist
 
+# Gitignored credentials and local research data must not enter the app archive.
+files:
+  - "main.js"
+  - "preload.js"
+  - "cli.js"
+  - "lib/**"
+  - "renderer/**"
+  - "assets/**"
+  - "docs/**"
+  - "README.md"
+  - "DEVELOPMENT.md"
+  - "CHANGELOG.md"
+  - "CLAUDE.md"
+  - "CONTRIBUTING.md"
+  - "package.json"
+  - "LICENSE"
+  - "NOTICE"
+  - "THIRD-PARTY-LICENSES.json"
+  - "!**/.env"
+  - "!**/.env.*"
+  - "!.agents/**"
+  - "!Examples/**"
+  - "!.build-whisper/**"
+
 extraResources:
   - from: models/
     to: models/
@@ -13,6 +37,22 @@ extraResources:
     to: lib/diarize.py
   - from: lib/requirements.txt
     to: lib/requirements.txt
+  - from: lib/align.py
+    to: lib/align.py
+  # Python helpers import these siblings by path, outside the asar.
+  - from: lib/pcm_audio.py
+    to: lib/pcm_audio.py
+  - from: lib/alignment_models.py
+    to: lib/alignment_models.py
+  - from: lib/alignment_core.py
+    to: lib/alignment_core.py
+  # Licence notices for the code adapted in alignment_core.py.
+  - from: lib/third_party/whisperx-LICENSE.txt
+    to: lib/third_party/whisperx-LICENSE.txt
+  - from: lib/third_party/torchaudio-LICENSE.txt
+    to: lib/third_party/torchaudio-LICENSE.txt
+  - from: scripts/setup-diarization.py
+    to: scripts/setup-diarization.py
   - from: THIRD-PARTY-LICENSES.json
     to: THIRD-PARTY-LICENSES.json
   - from: "."

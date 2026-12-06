@@ -4,7 +4,7 @@
 
 Local audio and video transcription powered by OpenAI's Whisper. All processing on-device.
 
-Transcriber is a desktop application that transcribes audio and video files using the Whisper speech recognition model. All processing happens locally. No audio is sent anywhere and no accounts are needed.
+Transcriber is a desktop application that transcribes audio and video files using the Whisper speech recognition model. All processing happens locally. No audio is sent anywhere. Basic transcription needs no account; optional speaker model setup needs a Hugging Face account.
 
 **Download:** [Windows & Linux; GitHub Releases](https://github.com/andrewjamesturner0/transcriber/releases)
 
@@ -12,12 +12,12 @@ Transcriber is a desktop application that transcribes audio and video files usin
 
 ## Features
 
-- Completely local. Your audio never leaves your computer; no cloud, no telemetry, no network calls.
-- Speaker diarisation, with built-in speaker change detection and optional advanced speaker identification via [pyannote.audio](#speaker-diarization-advanced)
+- Local processing. Your audio and transcript stay on your computer. Model downloads and update checks use the network; transcription runs offline with telemetry disabled.
+- Speaker diarisation, with built-in speaker change detection and optional advanced speaker labels via [pyannote.audio](#speaker-labels-advanced)
 - 13 Whisper models, from Tiny (fastest) to Large-v3 (most accurate), including turbo and quantized variants. English-optimised models available.
 - GPU acceleration via Vulkan, with automatic detection and CPU fallback
 - Audio and video input: 9 audio formats (MP3, WAV, FLAC, OGG, M4A, AAC, WMA, WebM, DSS) and 7 video formats (MP4, MOV, AVI, MKV, WMV, FLV, 3GP). DSS is the Olympus/Philips dictation format (Standard Play only; DSS Pro/DSS2 not supported).
-- Batch processing. Queue multiple files and transcribe them sequentially.
+- Batch processing. Queue multiple files and transcribe them sequentially. Completed results and errors stay in the queue until removed; cancelling leaves unstarted files pending.
 - Windows and Linux
 
 ## Install
@@ -39,56 +39,60 @@ Note: The packages are not signed, so will throw some warnings when installing.
 Your audio/video file
     -> FFmpeg converts to WAV (locally)
     -> whisper.cpp transcribes the audio (locally)
-    -> (Optional) Speaker diarization labels who said what, using TinyDiarize (built-in) or pyannote.audio (locally)
+    -> (Optional) Label speakers: match each word to the audio, then work out
+       who spoke when with pyannote.audio (locally). TinyDiarize models
+       instead mark speaker changes during transcription.
     -> Your transcript, ready to use
 ```
 
-Transcriber wraps [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and [FFmpeg](https://ffmpeg.org) in an Electron app. The main process spawns these as child processes; no native bindings or compilation required. Models are downloaded once and stored locally; after that, Transcriber works offline. For details on FFmpeg bundling and LGPL compliance, see [docs/ffmpeg.md](docs/ffmpeg.md).
+Transcriber wraps [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and [FFmpeg](https://ffmpeg.org) in an Electron app. The main process spawns these as child processes; no native bindings or compilation required. The GUI stores downloaded Whisper models in its writable user data folder and can also use bundled models. The CLI uses the repository's `models/` folder. After setup, transcription works offline. For details on FFmpeg bundling and licensing, see [docs/ffmpeg.md](docs/ffmpeg.md).
 
-## Speaker Diarization (Advanced)
+## Speaker labels (advanced)
 
-Transcriber includes basic speaker change detection via TinyDiarize (built into whisper.cpp). For full speaker identification (labelling *who* said *what*), you can enable pyannote.audio as an optional advanced feature.
+Turn on **Label speakers** in Settings to mark who said each line. It runs on
+your computer and does two things in every labelled job: a word alignment
+model matches each recognised word to the audio, then
+[pyannote.audio](https://github.com/pyannote/pyannote-audio) with the
+Community-1 model works out who spoke when. There is one switch and no
+partial mode. It does not change the words, identify people by name or
+separate voices that overlap, and it is not perfect: on the one recording
+measured so far, 1.4% of words still went to the wrong speaker.
 
-This uses [pyannote.audio](https://github.com/pyannote/pyannote-audio), an open-source speaker diarization pipeline, running as a subprocess. It requires Python and several large dependencies installed separately. **A CUDA GPU is strongly recommended**; CPU diarization is very slow.
+It needs software and models that the app does not bundle:
 
-### Setup (Windows)
+| You need | Licence | How you get it |
+| --- | --- | --- |
+| Python 3.10 to 3.13 | PSF License | python.org |
+| pyannote.audio 4.0.7, PyTorch 2.8.0, torchaudio 2.8.0, torchcodec 0.7.0, huggingface-hub 0.36.2, Transformers 4.57.6 | MIT, BSD-3-Clause, BSD-2-Clause, BSD-3-Clause, Apache-2.0, Apache-2.0 | `pip install -r lib/requirements.txt` (about 7 GB with CUDA) |
+| Community-1 speaker model (33 MB) | CC BY 4.0 | Download once; needs a Hugging Face account that has accepted the model's access conditions, and a Read token |
+| English word alignment model (361 MB) | MIT | Download once; no account |
 
-1. Install Python 3.9+ from [python.org](https://www.python.org/downloads/). Tick "Add to PATH" during install.
-2. Install dependencies. Open Command Prompt and run:
-   ```
-   pip install pyannote.audio torch
-   ```
-3. Get a Hugging Face token:
-   - Create an account at [huggingface.co](https://huggingface.co/join)
-   - Accept **all three** model licences (you must click "Agree" on each page while logged in):
-     - [pyannote/speaker-diarization-3.1](https://huggingface.co/pyannote/speaker-diarization-3.1)
-     - [pyannote/segmentation-3.0](https://huggingface.co/pyannote/segmentation-3.0)
-     - [pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1)
-   - Generate a token at [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens). A Read token is sufficient.
-4. Optional: install CUDA for GPU acceleration. See [NVIDIA CUDA Toolkit](https://developer.nvidia.com/cuda-downloads).
-5. In Transcriber: Settings (hamburger menu) > Speaker Diarization > paste your HF token > enable the toggle.
+Setup in short:
 
-### Setup (Linux)
+1. Install Python 3.10 to 3.13 and run `pip install -r lib/requirements.txt`
+   (Windows with an NVIDIA GPU: install the CUDA build of PyTorch first).
+2. Accept the conditions on the [Community-1 model page](https://huggingface.co/pyannote/speaker-diarization-community-1)
+   and create a [Hugging Face Read token](https://huggingface.co/settings/tokens).
+3. In Settings > Speaker Labels, paste the token and click **Download speaker
+   models**. The token is used for this download only and is not saved.
+4. When both models show as ready, turn on **Label speakers**. Jobs then run
+   offline and need no token.
 
-```bash
-pip install pyannote.audio torch
-```
-
-Then follow steps 3–5 above.
-
-For more detail and troubleshooting, see [docs/diarization-setup.md](docs/diarization-setup.md).
+A CUDA GPU is strongly recommended; on a CPU labelling is slow. Other
+languages need their own alignment model, and the French, German, Spanish
+and Italian ones are for non-commercial use only. The
+[setup guide](docs/diarization-setup.md) lists every component and licence,
+and covers other languages and troubleshooting. On the CLI, `--diarize` runs
+the same two steps.
 
 ## For researchers
 
 If you work with sensitive recordings (participant interviews, clinical conversations, confidential data), Transcriber may be useful.
 
-**Why local processing matters:**
-- Ethics committees often prohibit uploading recordings to cloud services
-- GDPR Article 25 (Data Protection by Design) favours tools that minimise data exposure
-- Institutional policies may restrict third-party data processing
-- Participant consent forms may specify local-only handling
-
-**What you can tell your ethics committee:** Transcriber processes audio using machine learning models running on the local CPU. No audio, transcript text, or metadata is transmitted over any network. No third-party data processor is involved. The application makes no network connections after initial model download.
+Recordings and transcripts stay on the local CPU or GPU during processing.
+Model setup uses the network, and the GUI checks for updates and may download
+them. Transcription works without a network connection once the models are
+prepared. Check this behaviour against your institution's data handling rules.
 
 For a description suitable for ethics applications and data management plans, see [docs/privacy-architecture.md](docs/privacy-architecture.md).
 
@@ -96,9 +100,9 @@ For a description suitable for ethics applications and data management plans, se
 
 - Modern CPU (Intel or AMD)
 - 4 GB RAM minimum (8 GB+ recommended for larger models)
-- 75 MB – 3 GB disk space per model
+- 75 MB - 3.1 GB disk space per Whisper model; several GB more for optional Python packages and models
 - GPU optional. Vulkan-capable GPU auto-detected for faster transcription; falls back to CPU if unavailable.
-- Internet connection for first-time model download only
+- Internet connection for model setup and updates; offline transcription after setup
 
 ## Model sizes
 
@@ -114,7 +118,7 @@ For a description suitable for ethics applications and data management plans, se
 | Large-v3 Turbo | ~1.6 GB | Moderate | Close to Large-v3 accuracy, faster |
 | Large-v3 | ~3.1 GB | Slowest | Maximum accuracy |
 
-`.en` models are English-optimised and faster when multilingual support is not needed. Q5 models use 5-bit quantization to reduce file size, with some quality trade-off.
+`.en` models are English-optimised and run with English selected. Multilingual models detect the spoken language automatically. Q5 models use 5-bit quantization to reduce file size, with some quality trade-off.
 
 ## CLI
 
@@ -138,13 +142,22 @@ Transcriber is free software. If it's useful to you, consider [sponsoring develo
 
 - [whisper.cpp](https://github.com/ggml-org/whisper.cpp): C/C++ Whisper inference (MIT)
 - [OpenAI Whisper](https://github.com/openai/whisper): speech recognition models (MIT)
-- [FFmpeg](https://ffmpeg.org): multimedia processing (LGPL 2.1)
+- [FFmpeg](https://ffmpeg.org): multimedia processing (configured Windows and Linux builds are GPLv3)
 - [Electron](https://www.electronjs.org): desktop framework (MIT)
 - [ggml](https://github.com/ggml-org/ggml): tensor library (MIT)
 - [pyannote.audio](https://github.com/pyannote/pyannote-audio): speaker diarization (MIT)
-- [PyTorch](https://pytorch.org): machine learning framework (BSD-3-Clause)
+- [WhisperX](https://github.com/m-bain/whisperX) and [TorchAudio](https://github.com/pytorch/audio): word-alignment path search adapted into Transcriber (BSD-2-Clause)
+- [Transformers](https://github.com/huggingface/transformers): loader for alignment models in languages other than English, French, German, Spanish and Italian (Apache-2.0)
+- [PyTorch](https://pytorch.org) and [torchaudio](https://github.com/pytorch/audio): machine learning framework and audio models (BSD-3-Clause, BSD-2-Clause)
+- [pyannote Community-1](https://huggingface.co/pyannote/speaker-diarization-community-1): speaker model (CC BY 4.0); wav2vec 2.0 English alignment model (MIT)
 - [NumPy](https://numpy.org): numerical computing (BSD-3-Clause)
 
 ## Licence
 
-[GPLv3](LICENSE): free to use, modify, and distribute. Derivative works must also be open-source under GPLv3.
+Transcriber's code uses [GPL-3.0-only](LICENSE). You may use it, including
+commercially, and modify it. Distributing copies or modified versions requires
+following the GPL's notice and source requirements.
+
+Third-party software, fonts and downloaded models keep their own licences.
+Some optional alignment weights have non-commercial terms. See [the licensing review](docs/licensing.md)
+for the component list, evidence and outstanding release requirements.

@@ -69,12 +69,18 @@ function makeBrowserContext() {
       checked: false,
       href: '',
       style: {},
-      classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+      classList: (() => {
+        const set = new Set();
+        return { add(c) { set.add(c); }, remove(c) { set.delete(c); }, toggle(c, on) { if (on === undefined ? !set.has(c) : on) set.add(c); else set.delete(c); }, contains(c) { return set.has(c); } };
+      })(),
       setAttribute() {},
       getAttribute() { return null; },
-      addEventListener() {},
+      _listeners: {},
+      addEventListener(type, fn) { (this._listeners[type] = this._listeners[type] || []).push(fn); },
       removeEventListener() {},
       appendChild(c) { return c; },
+      append() {},
+      replaceChildren() {},
       replaceWith(el) {},
       querySelector() { return null; },
       closest() { return null; },
@@ -94,7 +100,11 @@ function makeBrowserContext() {
     },
     addEventListener() {},
     removeEventListener() {},
-    querySelector() { return null; },
+    querySelector(sel) {
+      const key = `selector:${sel}`;
+      if (!els.has(key)) els.set(key, makeEl('span'));
+      return els.get(key);
+    },
   };
 
   // Stub the preload API (window.api) so renderer.js top-level code
@@ -110,6 +120,8 @@ function makeBrowserContext() {
     // Init calls that fire at load time
     getModels: () => noopPromise([]),
     checkPythonSetup: () => noopPromise({ pythonFound: false }),
+    checkAlignment: () => noopPromise({ alignmentStatus: 'ready' }),
+    prepareDiarization: () => noopPromise({ status: 'ready' }),
     getGpuStatus: () => noopPromise({ backend: 'cpu', detected: null, deviceName: null, setting: 'auto', available: ['cpu'] }),
     isDebugBuild: () => noopPromise(false),
     getVersion: () => noopPromise('0.0.0'),
@@ -117,6 +129,7 @@ function makeBrowserContext() {
     // Calls made by event handlers (not top-level but stubbed for completeness)
     selectFiles: () => noopPromise([]),
     transcribe: () => noopPromise(''),
+    transcribeResult: () => noopPromise({ text: '', transcript: { kind: 'plain', warnings: [] } }),
     downloadModel: () => noopPromise(true),
     cancelTranscription: () => noopPromise(true),
     saveTranscript: () => noopPromise(false),
@@ -176,6 +189,7 @@ test('renderer.js parses without errors', () => {
     'media-extensions.js',
     'time-estimates.js',
     'transcript-format.js',
+    'job-options.js',
   ];
   for (const mod of modules) {
     vm.runInContext(
@@ -204,10 +218,11 @@ test('queue.js + renderer.js together parse without errors', () => {
   const mediaSrc = fs.readFileSync(path.join(RENDERER_DIR, 'media-extensions.js'), 'utf-8');
   const timeSrc = fs.readFileSync(path.join(RENDERER_DIR, 'time-estimates.js'), 'utf-8');
   const formatSrc = fs.readFileSync(path.join(RENDERER_DIR, 'transcript-format.js'), 'utf-8');
+  const jobSrc = fs.readFileSync(path.join(RENDERER_DIR, 'job-options.js'), 'utf-8');
   const rendererSrc = fs.readFileSync(path.join(RENDERER_DIR, 'renderer.js'), 'utf-8');
 
   // Simulate loading all scripts
-  const combined = `${queueSrc}\n${mediaSrc}\n${timeSrc}\n${formatSrc}\n${rendererSrc}`;
+  const combined = `${queueSrc}\n${mediaSrc}\n${timeSrc}\n${formatSrc}\n${jobSrc}\n${rendererSrc}`;
   vm.runInContext(combined, sandbox, { filename: 'renderer-combined.js' });
 
   // If we got here without throwing, all scripts parsed and top-level code ran.
@@ -228,5 +243,90 @@ test('media-extensions.js accepts .dss files', () => {
   assert(sandbox.window.mediaExtensions.isValidMediaFile('recording.ds2') === false, '.ds2 should not be valid');
 });
 
-console.log(`\n${passed} passed, ${failed} failed`);
-process.exit(failed > 0 ? 1 : 0);
+// --- Setup-state flow (speaker labelling: diarisation + word alignment) ---
+
+async function loadRenderer(apiOverrides) {
+  const ctx = makeBrowserContext();
+  Object.assign(ctx.window.api, apiOverrides);
+  const sandbox = { window: ctx.window, document: ctx.document, console, ...makeBrowserGlobals() };
+  vm.createContext(sandbox);
+  for (const mod of ['queue.js', 'media-extensions.js', 'time-estimates.js', 'transcript-format.js', 'job-options.js', 'renderer.js']) {
+    vm.runInContext(fs.readFileSync(path.join(RENDERER_DIR, mod), 'utf-8'), sandbox, { filename: mod });
+  }
+  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+  const el = (id) => sandbox.document.getElementById(id);
+  const fire = (id, type) => (el(id)._listeners[type] || []).forEach((fn) => fn({ preventDefault() {} }));
+  return { el, fire, sandbox };
+}
+
+const READY_PY = { pythonFound: true, pythonVersion: '3.12.3', diarizationStatus: 'ready', pyannoteVersion: '4.0.7', gpuAvailable: true };
+
+const asyncTests = [
+  ['nothing downloaded yet: one download block with the token, switch disabled', async () => {
+    const { el } = await loadRenderer({
+      checkPythonSetup: () => Promise.resolve({ ...READY_PY, diarizationStatus: 'model-not-prepared' }),
+      checkAlignment: () => Promise.resolve({ alignmentStatus: 'model-not-prepared' }),
+    });
+    assert(el('diarize-setup-block').hidden === false, 'download block visible');
+    assert(el('hf-token-row').hidden === false, 'token asked for');
+    assert(el('diarize-toggle').disabled === true, 'switch disabled');
+    assert(el('diarize-status-text').textContent === 'Speaker model not downloaded', el('diarize-status-text').textContent);
+    assert(el('alignment-status-text').textContent === 'Word alignment model not downloaded', el('alignment-status-text').textContent);
+  }],
+  ['both models ready: switch usable, no download block', async () => {
+    const { el, fire } = await loadRenderer({
+      checkPythonSetup: () => Promise.resolve(READY_PY),
+      checkAlignment: () => Promise.resolve({ alignmentStatus: 'ready' }),
+    });
+    assert(el('diarize-setup-block').hidden === true, 'no download block when ready');
+    assert(el('alignment-status-text').textContent === 'Word alignment model ready', el('alignment-status-text').textContent);
+    assert(el('diarize-toggle').disabled === false, 'usable');
+    el('diarize-toggle').checked = true;
+    fire('diarize-toggle', 'change');
+    assert(el('diarize-options').hidden === false, 'speaker count shown once on');
+  }],
+  ['speaker model ready but alignment model missing: switch disabled, download without a token', async () => {
+    const { el } = await loadRenderer({
+      checkPythonSetup: () => Promise.resolve(READY_PY),
+      checkAlignment: () => Promise.resolve({ alignmentStatus: 'model-not-prepared' }),
+    });
+    assert(el('diarize-toggle').disabled === true, 'no labelling without alignment');
+    assert(el('diarize-setup-block').hidden === false, 'download offered');
+    assert(el('hf-token-row').hidden === true, 'no token needed');
+  }],
+  ['alignment packages missing or too old: plain status, switch disabled, no download', async () => {
+    for (const [status, text] of [['alignment-missing', 'Word alignment packages not installed'],
+      ['alignment-unsupported', 'Word alignment needs newer packages']]) {
+      const { el } = await loadRenderer({
+        checkPythonSetup: () => Promise.resolve(READY_PY),
+        checkAlignment: () => Promise.resolve({ alignmentStatus: status, whisperxVersion: null }),
+      });
+      assert(el('alignment-status-text').textContent === text, el('alignment-status-text').textContent);
+      assert(!/whisperx|null/i.test(el('alignment-status-text').textContent), 'no stale package name');
+      assert(el('diarize-toggle').disabled === true, 'disabled');
+      assert(el('diarize-setup-block').hidden === true, 'no download button: packages come first');
+    }
+  }],
+  ['download button prepares both models in one call and re-checks', async () => {
+    const calls = [];
+    let status = 'model-not-prepared';
+    const { el, fire } = await loadRenderer({
+      checkPythonSetup: () => Promise.resolve(READY_PY),
+      checkAlignment: () => Promise.resolve({ alignmentStatus: status }),
+      prepareDiarization: (token, opts) => { calls.push(opts); status = 'ready'; return Promise.resolve({ status: 'ready' }); },
+    });
+    fire('btn-prepare-diarization', 'click');
+    for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+    assert(calls.length === 1 && calls[0].alignment === true, JSON.stringify(calls));
+    assert(el('alignment-status-text').textContent === 'Word alignment model ready', el('alignment-status-text').textContent);
+    assert(el('diarize-toggle').disabled === false, 'usable after download');
+  }],
+];
+
+(async () => {
+  for (const [name, fn] of asyncTests) {
+    try { await fn(); console.log(`  PASS: ${name}`); passed++; } catch (e) { console.log(`  FAIL: ${name} -- ${e.message}`); failed++; }
+  }
+  console.log(`\n${passed} passed, ${failed} failed`);
+  process.exit(failed > 0 ? 1 : 0);
+})();

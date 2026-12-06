@@ -52,7 +52,7 @@ function runCli(args, opts = {}) {
   const env = { ...process.env };
   // Wipe HF_TOKEN unless caller overrides
   if (!('HF_TOKEN' in (opts.env || {}))) delete env.HF_TOKEN;
-  return spawnSync('node', [CLI, ...args], {
+  return spawnSync(process.execPath, [CLI, ...args], {
     encoding: 'utf-8',
     env: { ...env, ...(opts.env || {}) },
     timeout: 15000,
@@ -153,17 +153,64 @@ test('transcribe with invalid --format exits non-zero', () => {
   }
 });
 
-test('transcribe --diarize without HF token exits non-zero before any work', () => {
+test('transcribe --diarize without a usable Python exits non-zero before any work, no token needed', () => {
   const tmpFile = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-test-')) + '/a.wav';
   fs.writeFileSync(tmpFile, '');
   try {
-    const r = runCli(['transcribe', '--diarize', tmpFile]);
+    const r = runCli(['transcribe', '--diarize', '--backend', 'cpu', tmpFile],
+      { env: { TRANSCRIBER_PYTHON: '/no/such/python' } });
     assert(r.status !== 0, `expected non-zero exit, got ${r.status}`);
-    assert(r.stderr.includes('HF_TOKEN') || r.stderr.includes('hf-token'),
-      `stderr should mention HF token, got: ${r.stderr}`);
+    assert(r.stderr.includes('not ready (python-missing)'), `stderr should give the setup status, got: ${r.stderr}`);
+    assert(!/requires --hf-token/.test(r.stderr), 'a token must no longer be required');
   } finally {
     try { fs.rmSync(path.dirname(tmpFile), { recursive: true, force: true }); } catch (_) {}
   }
+});
+
+test('transcribe --alignment rejects unknown values before any work', () => {
+  const tmpFile = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-test-')) + '/a.wav';
+  fs.writeFileSync(tmpFile, '');
+  try {
+    const r = runCli(['transcribe', '--alignment', 'wav2vec', '--diarize', tmpFile]);
+    assert(r.status !== 0, 'should fail');
+    assert(r.stderr.includes('--alignment must be forced or whisper'), `got: ${r.stderr}`);
+  } finally {
+    try { fs.rmSync(path.dirname(tmpFile), { recursive: true, force: true }); } catch (_) {}
+  }
+});
+
+test('transcribe explicit alignment without --diarize is rejected before any work', () => {
+  const tmpFile = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-test-')) + '/a.wav';
+  fs.writeFileSync(tmpFile, '');
+  try {
+    for (const alignment of ['forced', 'whisper']) {
+      const r = runCli(['transcribe', '--alignment', alignment, tmpFile]);
+      assert(r.status !== 0, 'should fail');
+      assert(r.stderr.includes(`--alignment ${alignment} needs --diarize`), `got: ${r.stderr}`);
+    }
+  } finally {
+    try { fs.rmSync(path.dirname(tmpFile), { recursive: true, force: true }); } catch (_) {}
+  }
+});
+
+test('transcribe --dtw requires diarisation and Whisper timing', () => {
+  const tmpFile = path.join(os.tmpdir(), `transcriber-dtw-${process.pid}.wav`);
+  fs.writeFileSync(tmpFile, 'test');
+  try {
+    for (const flags of [['--dtw'], ['--dtw', '--diarize', '--alignment', 'forced']]) {
+      const r = runCli(['transcribe', tmpFile, ...flags]);
+      assert(r.status !== 0, 'incompatible DTW flags must fail');
+      assert(r.stderr.includes('--dtw needs --diarize and --alignment whisper'), r.stderr);
+    }
+    const r = runCli(['transcribe', tmpFile, '--dtw', '--diarize', '--backend', 'cpu'],
+      { env: { TRANSCRIBER_PYTHON: '/no/such/python' } });
+    assert(!r.stderr.includes('Unknown flag'), r.stderr);
+  } finally { fs.unlinkSync(tmpFile); }
+});
+
+test('transcribe --help documents --alignment', () => {
+  const r = runCli(['transcribe', '--help']);
+  assert(r.status === 0 && r.stdout.includes('--alignment forced|whisper') && r.stdout.includes('evaluation only') && r.stdout.includes('--dtw'), r.stdout);
 });
 
 test('transcribe accepts --anti-corruption flag combo (parses successfully)', () => {
@@ -288,5 +335,17 @@ test('error messages go to stderr, not stdout', () => {
 });
 
 // ---------------------------------------------------------------------------
+
+for (const command of ['transcribe', 'download-model', 'list-models', 'gpu-status']) {
+  test(command + ' validates unknown flags before help', () => {
+    const result = runCli([command, '--help', '--not-a-flag']);
+    assert(result.status === 1 && result.stderr.includes('Unknown flag'), 'help must not hide invalid flags');
+    assert(result.stdout === '', 'parse errors remain on stderr');
+  });
+}
+test('commands retain positional arity checks', () => {
+  assert(runCli(['transcribe', 'one', 'two']).stderr.includes('only one input file'), 'transcribe must reject two files before checking existence');
+  assert(runCli(['download-model', 'base', 'small']).stderr.includes('exactly one'), 'download must reject two IDs');
+});
 
 runAll();

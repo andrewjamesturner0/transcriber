@@ -2,7 +2,11 @@ Transcriber
 Copyright (c) 2026 Andrew James Turner
 Licensed under the GNU General Public License v3.0
 
-This software includes the following third-party components:
+The app bundles whisper.cpp/ggml, a default Whisper model, FFmpeg, Electron,
+interface fonts and word-alignment code adapted from WhisperX and TorchAudio.
+Optional Python software and model assets are installed or downloaded
+separately by the user; their terms are separate from Transcriber's GPLv3
+licence.
 
 ---
 
@@ -22,7 +26,11 @@ https://github.com/openai/whisper
 
 FFmpeg
 Copyright (c) the FFmpeg developers
-Licensed under the GNU Lesser General Public License version 2.1
+Base project: GNU Lesser General Public License version 2.1 or later;
+GPL-enabled builds use the GNU General Public License. Both configured
+suppliers (gyan.dev for Windows and johnvansickle.com for Linux) distribute
+GPLv3 builds. Check ffmpeg -L for each distributed platform binary.
+Matching source delivery remains a release requirement; see docs/ffmpeg.md.
 https://ffmpeg.org | https://github.com/FFmpeg/FFmpeg
 
 ---
@@ -42,21 +50,84 @@ https://www.electronjs.org
 
 ---
 
-pyannote.audio
+pyannote.audio (optional, user-installed)
 Copyright (c) 2020 CNRS
 Licensed under the MIT License
 https://github.com/pyannote/pyannote-audio
 
 ---
 
-PyTorch
+pyannote speaker-diarization-community-1 (model, downloaded by the user)
+Released by pyannote under the Creative Commons Attribution 4.0
+International licence (CC-BY-4.0)
+https://huggingface.co/pyannote/speaker-diarization-community-1
+
+---
+
+WhisperX 3.8.6 (code adapted into lib/alignment_core.py; bundled)
+Copyright (c) 2024, Max Bain
+Licensed under the BSD 2-Clause License; full text:
+lib/third_party/whisperx-LICENSE.txt
+https://github.com/m-bain/whisperX/blob/v3.8.6/LICENSE
+
+---
+
+TorchAudio v0.12.1 forced-alignment tutorial (code adapted into
+lib/alignment_core.py through WhisperX; bundled)
+Copyright (c) 2017 Facebook Inc. (Soumith Chintala)
+Licensed under the BSD 2-Clause License; full text:
+lib/third_party/torchaudio-LICENSE.txt
+https://github.com/pytorch/audio/blob/v0.12.1/LICENSE
+
+---
+
+Transformers (optional, user-installed; loads non-English alignment models)
+Copyright 2018- The Hugging Face team
+Licensed under the Apache License 2.0
+https://github.com/huggingface/transformers
+
+---
+
+wav2vec 2.0 English alignment model (torchaudio WAV2VEC2_ASR_BASE_960H,
+downloaded by the user)
+Copyright (c) Facebook, Inc. and its affiliates
+Licensed under the MIT License
+Trained on LibriSpeech (https://www.openslr.org/12), licensed under CC BY 4.0
+https://github.com/facebookresearch/fairseq/tree/ce6c9eeae163ac04b79539c78e74f292f29eaa18/examples/wav2vec
+
+---
+
+VoxPopuli alignment models (fr/de/es/it, downloaded by the user)
+Released by the VoxPopuli authors under CC BY-NC 4.0. Non-commercial use
+only; commercial use requires separate permission or different weights.
+https://docs.pytorch.org/audio/2.8.0/pipelines.html
+https://creativecommons.org/licenses/by-nc/4.0/legalcode
+
+
+---
+
+DM Sans (bundled interface font)
+Copyright 2014 The DM Sans Project Authors
+https://github.com/googlefonts/dm-fonts
+SIL Open Font License 1.1; full text: renderer/fonts/OFL-DM-Sans.txt
+
+---
+
+DM Mono (bundled interface font)
+Copyright 2020 The DM Mono Project Authors
+https://www.github.com/googlefonts/dm-mono
+SIL Open Font License 1.1; full text: renderer/fonts/OFL-DM-Mono.txt
+
+---
+
+PyTorch (optional, user-installed)
 Copyright (c) 2016 Facebook, Inc. and its affiliates
 Licensed under the BSD 3-Clause License
 https://github.com/pytorch/pytorch
 
 ---
 
-NumPy
+NumPy (optional, user-installed)
 Copyright (c) 2005-2026 NumPy Developers
 Licensed under the BSD 3-Clause License
 https://github.com/numpy/numpy
