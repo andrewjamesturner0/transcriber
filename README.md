@@ -105,10 +105,10 @@ For a description suitable for ethics applications and data management plans, se
 | Desktop choice | Model |
 | --- | --- |
 | Everyday | Parakeet TDT 0.6B v3 Q8 transcribes in 25 European languages without a language selection and returns token timestamps. |
-| Highest accuracy | Cohere Transcribe 2B Q8 transcribes in the selected language and returns text without timestamps. |
+| Highest accuracy | Cohere Transcribe 2 Q8 transcribes in 14 languages with automatic language selection and word timestamps. |
 | Translation and speaker labels | Whisper Large v3 transcribes, translates to English or works with the optional pyannote setup. |
 
-Use **Model > Change > Installed models** to pick another model you have on disk. Tiny English comes bundled for offline use. Parakeet and Cohere have Candidate status.
+Use **Model > Change > Installed models** to pick another model you have on disk. Tiny English comes bundled for offline use. Parakeet and Cohere have Candidate status. Cohere Transcribe 2 Nano is available through the CLI and appears under **Installed models** after download to the desktop model folder.
 
 Run `node cli.js list-models` for the full catalogue. Earlier model IDs and downloads remain available through the CLI according to each model's availability and access requirements. MOSS remains deferred, and MedASR requires Hugging Face access for downloads. See [Model validation](docs/model-validation.md) for the promotion criteria.
 

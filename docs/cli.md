@@ -61,10 +61,11 @@ The CLI runs system checks only when needed:
 
 The shared catalogue validator checks the model, job mode, languages, speaker options and repetition control before any capability probe or transcription subprocess starts. Invalid combinations exit with the catalogue's stable error code and model-specific explanation.
 
-With Cohere, pass the recording's language, for example `--source-language en`. Cohere processes long recordings in parts and returns text without transcript timestamps. If parts complete on both Vulkan and CPU, JSON reports `mixed` as the backend.
+Cohere Transcribe 2 and Transcribe 2 Nano return word timestamps and allow either automatic language selection or an explicit hint such as `--source-language en`. The original March model still requires a language and returns plain text. For the March model, JSON reports `mixed` as the backend if parts complete on both Vulkan and CPU.
 
 ```bash
-node cli.js transcribe interview.wav --model cohere-transcribe-03-2026 --source-language en --format json
+node cli.js transcribe interview.wav --model cohere-transcribe-2.0 --format json
+node cli.js transcribe interview.wav --model cohere-transcribe-2.0-nano --format json
 ```
 
 JSON output always starts with `text`, `model`, `engine` and `backend`. It can also include `selectedLanguage`, `detectedLanguage`, `segments`, `words`, `tokens`, `timings` or `truncated` when the engine actually returns that detail. Optional fields are omitted when no detail is available. Callers do not need to know the engine's native JSON format.

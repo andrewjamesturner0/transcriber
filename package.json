@@ -26,6 +26,6 @@
   "dependencies": {
     "electron-updater": "^6.8.3",
     "koffi": "3.1.1",
-    "transcribe-cpp": "0.5.2"
+    "transcribe-cpp": "0.6.0"
   }
 }

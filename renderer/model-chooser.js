@@ -2,7 +2,7 @@
 (function initModelChooser(root) {
   const TASKS = Object.freeze([
     { label: 'Everyday', modelId: 'parakeet-tdt-0.6b-v3' },
-    { label: 'Highest accuracy', modelId: 'cohere-transcribe-03-2026' },
+    { label: 'Highest accuracy', modelId: 'cohere-transcribe-2.0' },
     { label: 'Translation and speaker labels', modelId: 'large-v3' },
   ]);
   const INSTALLED_PREFERENCE = [TASKS[0].modelId, 'small', 'tiny.en'];

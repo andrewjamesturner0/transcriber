@@ -4,7 +4,7 @@
 
 Transcriber is a single-user Electron desktop app for local audio and video transcription. It has no cloud inference, account system, telemetry, database, or persistent queue. Windows x64 and Linux x64 are the supported package targets for the current model playground.
 
-The desktop picker presents Parakeet TDT 0.6B v3 Q8, Cohere Transcribe 2B Q8 and Whisper Large v3. Its Installed models view includes earlier models found on disk. The CLI exposes the full catalogue across whisper.cpp and transcribe.cpp. MOSS remains deferred in Transcriber.
+The desktop picker presents Parakeet TDT 0.6B v3 Q8, Cohere Transcribe 2 Q8 and Whisper Large v3. Its Installed models view includes earlier models found on disk. The CLI exposes the full catalogue across whisper.cpp and transcribe.cpp. MOSS remains deferred in Transcriber.
 
 Parakeet and Cohere have Candidate status. New-family entries must pass the evidence gates in [model-validation.md](model-validation.md) before promotion.
 
@@ -61,7 +61,7 @@ TinyDiarize and `small.en-tdrz` are not in this catalogue.
 
 ### 4.1 Conversion and limits
 
-`lib/transcription-runner.js` converts each input to a temporary WAV through bundled FFmpeg and enforces any whole-file duration limit. MedASR, for example, rejects a file longer than about 400 seconds. Cohere has a separate per-call limit. The runner splits its WAV into parts and the worker reads the assigned sample range for each call. The renderer queue catches per-file failures and continues with later pending files.
+`lib/transcription-runner.js` converts each input to a temporary WAV through bundled FFmpeg and enforces any whole-file duration limit. MedASR, for example, rejects a file longer than about 400 seconds. The original Cohere model has a separate per-call limit. The runner splits its WAV into parts and the worker reads the assigned sample range for each call. Cohere Transcribe 2 and Nano split long recordings inside the native runtime. The renderer queue catches per-file failures and continues with later pending files.
 
 ### 4.2 Engine selection
 

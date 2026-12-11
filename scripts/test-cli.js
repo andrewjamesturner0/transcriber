@@ -481,7 +481,7 @@ test('list-models --json emits valid JSON to stdout', () => {
   assert(r.status === 0, `expected exit 0, got ${r.status}`);
   const parsed = JSON.parse(r.stdout);
   assert(Array.isArray(parsed), 'should be an array');
-  assert(parsed.length === 21, `should have all 21 curated models, got ${parsed.length}`);
+  assert(parsed.length === 23, `should have all 23 curated models, got ${parsed.length}`);
   assert(parsed.every((m) => typeof m.id === 'string'), 'every entry should have id');
   assert(parsed.every((m) => typeof m.downloaded === 'boolean'), 'every entry should have downloaded flag');
   for (const model of parsed) {
@@ -494,7 +494,7 @@ test('list-models --json emits valid JSON to stdout', () => {
   }
   assert(!r.stdout.includes('sha256'), 'presentation JSON should omit checksums');
   assert(!r.stdout.includes('repository'), 'presentation JSON should omit internal repository fields');
-  for (const id of ['parakeet-tdt-0.6b-v3', 'cohere-transcribe-03-2026', 'parakeet-tdt-ctc-110m', 'medium.en']) {
+  for (const id of ['parakeet-tdt-0.6b-v3', 'cohere-transcribe-2.0', 'cohere-transcribe-2.0-nano', 'cohere-transcribe-03-2026', 'parakeet-tdt-ctc-110m', 'medium.en']) {
     assert(parsed.some((model) => model.id === id), `CLI should list ${id}`);
   }
   const moss = parsed.find((model) => model.id === 'moss-transcribe-diarize');

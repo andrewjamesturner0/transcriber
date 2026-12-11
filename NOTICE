@@ -69,7 +69,7 @@ https://github.com/numpy/numpy
 transcribe.cpp and transcribe-cpp
 Copyright (c) the transcribe.cpp authors
 Licensed under the MIT License
-Pinned binding/native release: 0.5.2
+Pinned binding/native release: 0.6.0
 https://github.com/handy-computer/transcribe.cpp
 
 ---
@@ -93,6 +93,12 @@ attribution and terms are:
 - parakeet-tdt-0.6b-v3: NVIDIA Parakeet TDT 0.6B v3, CC BY 4.0,
   https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
   Handy GGUF conversion: https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf
+- cohere-transcribe-2.0: Cohere Labs Cohere Transcribe 2, Apache-2.0,
+  https://huggingface.co/CohereLabs/cohere-transcribe-2.0
+  Handy GGUF conversion: https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf
+- cohere-transcribe-2.0-nano: Cohere Labs Cohere Transcribe 2 Nano, Apache-2.0,
+  https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+  Handy GGUF conversion: https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf
 - cohere-transcribe-03-2026: Cohere Labs Cohere Transcribe 2B, Apache-2.0,
   https://huggingface.co/CohereLabs/cohere-transcribe-03-2026
   Handy GGUF conversion: https://huggingface.co/handy-computer/cohere-transcribe-03-2026-gguf

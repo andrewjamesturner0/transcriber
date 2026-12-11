@@ -122,6 +122,25 @@ function cohereParams(wavPath, overrides = {}) {
     assert(calls.length === 0);
   });
 
+  await test('Cohere Transcribe 2 variants return native word timings in automatic mode', async () => {
+    for (const modelId of ['cohere-transcribe-2.0', 'cohere-transcribe-2.0-nano']) {
+      const { runner, calls } = makeRunner(() => ({
+        text: 'Hello.',
+        words: [{ text: 'Hello.', t0Ms: 100, t1Ms: 500 }],
+      }));
+      const { result } = await runner.transcribe({
+        modelSpec: getCatalogueModel(modelId),
+        modelPath: '/cohere-v2.gguf',
+        wavPath: '/recording.wav',
+        options: { sourceLanguage: 'auto' },
+        onProgress: () => {},
+      });
+      deepStrictEqual(calls[0].options, { task: 'transcribe', timestamps: 'word' });
+      deepStrictEqual(result.words, [{ text: 'Hello.', startMs: 100, endMs: 500 }]);
+      assert(!('detectedLanguage' in result));
+    }
+  });
+
   await test('Cohere short audio makes one call and preserves native performance timings', async () => {
     await withWav([0, -0.25, 0.5], async (wavPath) => {
       const { runner, calls } = makeRunner(() => ({ text: 'Short.', backend: 'cpu', timings: { decodeMs: 5 } }));

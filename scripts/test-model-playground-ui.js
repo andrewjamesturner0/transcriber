@@ -59,7 +59,7 @@ test('main flow order is Model, Job options, Audio Files, then Transcribe', () =
 test('three task-first suggestions resolve to the intended catalogue models in order', () => {
   const suggestions = chooser.suggestions(models);
   assert(suggestions.map(({ model }) => model.id).join(',')
-    === 'parakeet-tdt-0.6b-v3,cohere-transcribe-03-2026,large-v3', 'wrong models in the shortlist');
+    === 'parakeet-tdt-0.6b-v3,cohere-transcribe-2.0,large-v3', 'wrong models in the shortlist');
   assert(suggestions.map(({ label }) => label).join(',')
     === 'Everyday,Highest accuracy,Translation and speaker labels', 'wrong labels in the shortlist');
 });
@@ -84,7 +84,7 @@ test('startup favours installed Parakeet, Whisper Small, then bundled Tiny Engli
 test('refresh preserves a selected legacy model and avoids an unavailable installed runtime', () => {
   const installed = withInstalled('parakeet-tdt-0.6b-v3', 'medium', 'moss-transcribe-diarize');
   assert(chooser.chooseInitialModel(installed, 'medium').id === 'medium', 'a valid selection should be kept');
-  assert(chooser.chooseInitialModel(installed, 'cohere-transcribe-03-2026').id === 'cohere-transcribe-03-2026',
+  assert(chooser.chooseInitialModel(installed, 'cohere-transcribe-2.0').id === 'cohere-transcribe-2.0',
     'refresh should preserve a selected model while its download is pending');
   assert(chooser.chooseInitialModel(withInstalled('tiny.en'), 'medium').id === 'tiny.en',
     'refresh should fall back if an installed legacy model was removed');

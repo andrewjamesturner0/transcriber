@@ -27,22 +27,22 @@
     "version": "45.5.0"
   },
   "transcribeCpp": {
-    "version": "0.5.2",
+    "version": "0.6.0",
     "binding": {
       "package": "transcribe-cpp",
-      "integrity": "sha512-/rUvydeHsF821QuhZ2LrO3d2f9/Qkw3ueBDYp6EkOED1/7sZgegTA6yUA+WKyZWoGQe/0mg2Fz1Lut5x6qQSDg=="
+      "integrity": "sha512-tWm0W3i+Z6momq8xEV303TdD2tUCfg7OCeZBZ/C3X/8YmQVE7ncjYkwFtYNAuigrT7/uOQQp7NP5A76VKZn0HQ=="
     },
     "koffi": {
       "version": "3.1.1"
     },
     "linux-x64": {
       "package": "@transcribe-cpp/linux-x64-cpu-vulkan",
-      "integrity": "sha512-2+fJ6guN69ebLN9rK7qUYEH3jltAqnAu+YDWx1E2MT6KlWDTNOO0mo4d7EtwBYg+Z8uB4WM+SEHD0EeJvWPOnQ==",
+      "integrity": "sha512-e263U+LEvahKQS907B+/gKymIQf0Znl8VzkD2VpJlkzYCj1W6dIkzr7qZcoy/EmKgmEg2g0xqapTZ0OrudIbUA==",
       "library": "libtranscribe.so"
     },
     "win32-x64": {
       "package": "@transcribe-cpp/win32-x64-cpu-vulkan",
-      "integrity": "sha512-Vj8roAQevjvNsc7Tiqcyn53Ft8cjjcA5ZbfhRXx2V9zOAVggwWZqlEbxjNkUXEYGQjFRj3mRNoToACQ+HdZqzw==",
+      "integrity": "sha512-G9em/adZI7z/vvYcU1253b3qe2QaXvbKC9qqJCrAtXMFAEtAY/PFRdA64jIkiMETWamQ69FDDjhf9bfb9fQ51g==",
       "library": "transcribe.dll"
     }
   },

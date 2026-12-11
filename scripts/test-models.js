@@ -100,7 +100,7 @@ test('getDownloadUrl pins retained Whisper downloads', () => {
 test('listModels returns array with downloaded flags', () => {
   const all = models.listModels();
   assert(Array.isArray(all), 'should return an array');
-  assert(all.length === 21, `expected 21 models, got ${all.length}`);
+  assert(all.length === 23, `expected 23 models, got ${all.length}`);
 
   for (const m of all) {
     assert(typeof m.id === 'string', 'each model should have id');
@@ -119,7 +119,7 @@ test('listModels returns array with downloaded flags', () => {
 test('TinyDiarize is absent and both new and existing external models are present', () => {
   const ids = models.listModels().map((m) => m.id);
   assert(!ids.includes('small.en-tdrz'), 'TinyDiarize must be absent');
-  for (const id of ['parakeet-tdt-0.6b-v3', 'cohere-transcribe-03-2026', 'parakeet-tdt-ctc-110m', 'moonshine-tiny', 'nemotron-3.5-0.6b', 'qwen3-asr-0.6b', 'canary-180m-flash', 'medasr', 'moss-transcribe-diarize']) {
+  for (const id of ['parakeet-tdt-0.6b-v3', 'cohere-transcribe-2.0', 'cohere-transcribe-2.0-nano', 'cohere-transcribe-03-2026', 'parakeet-tdt-ctc-110m', 'moonshine-tiny', 'nemotron-3.5-0.6b', 'qwen3-asr-0.6b', 'canary-180m-flash', 'medasr', 'moss-transcribe-diarize']) {
     assert(ids.includes(id), `expected ${id}`);
   }
 });
