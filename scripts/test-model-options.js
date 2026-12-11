@@ -95,8 +95,8 @@ test('catalogue capability data cannot be mutated to change later validation', (
   assert(result.valid, JSON.stringify(result.errors));
 });
 
-test('all 19 model option contracts match catalogue metadata', () => {
-  assert(contracts.models.length === 19, `expected 19 contracts, got ${contracts.models.length}`);
+test('all 21 model option contracts match catalogue metadata', () => {
+  assert(contracts.models.length === 21, `expected 21 contracts, got ${contracts.models.length}`);
   for (const expected of contracts.models) {
     const model = getCatalogueModel(expected.id);
     assert((model.translationPairs.length > 0) === expected.canTranslate, `${model.id}: translation mismatch`);

@@ -42,7 +42,13 @@ function makeProtocolSpawn(handleFrame) {
       proc.exitCode = code;
       process.nextTick(() => proc.emit('exit', code, null));
     };
-    const send = (frame) => proc.stdout.emit('data', Buffer.from(`${JSON.stringify(frame)}\n`));
+    const send = (frame, splitInside) => {
+      const bytes = Buffer.from(`${JSON.stringify(frame)}\n`);
+      if (!splitInside) return proc.stdout.emit('data', bytes);
+      const boundary = bytes.indexOf(splitInside) + 1;
+      proc.stdout.emit('data', bytes.subarray(0, boundary));
+      proc.stdout.emit('data', bytes.subarray(boundary));
+    };
     proc.stdin = {
       write(line, callback) {
         const frame = JSON.parse(line);
@@ -66,6 +72,27 @@ function makeProtocolSpawn(handleFrame) {
     assert(first.loadCount === 1 && second.loadCount === 1, 'model should load once');
     assert(logs.some((line) => line.includes('loaded cpu')), 'stderr should reach log callback');
     await client.shutdown();
+  });
+
+  await test('the worker protocol preserves a letter split across stdout chunks', async () => {
+    const accentedLetter = '\u00e9';
+    const transcript = `caf${accentedLetter}`;
+    const client = makeClient({
+      spawn: makeProtocolSpawn((frame, send, exit) => {
+        if (frame.op === 'transcribe') {
+          send({ id: frame.id, ok: true, result: { text: transcript, backend: 'cpu' } }, accentedLetter);
+        } else {
+          send({ id: frame.id, ok: true, result: { backend: 'cpu' } });
+          if (frame.op === 'shutdown') exit(0);
+        }
+      }),
+    });
+    try {
+      const result = await client.transcribe({ modelPath: '/model.gguf', backend: 'cpu', wavPath: '/a.wav', jobId: 'a' });
+      assert(result.text === transcript);
+    } finally {
+      await client.shutdown();
+    }
   });
 
   await test('cancellation aborts the active request', async () => {
@@ -151,6 +178,37 @@ function makeProtocolSpawn(handleFrame) {
     assert(JSON.stringify(second.transcribeBackends) === JSON.stringify(['vulkan', 'cpu', 'vulkan']), `unexpected backend attempts: ${second.transcribeBackends.join(',')}`);
     assert(client.getState().vulkanUnavailable === false, 'OOM must not disable Vulkan');
     await client.shutdown();
+  });
+
+  await test('CPU retry reuses the model file and the exact sample range', async () => {
+    const loads = [];
+    const attempts = [];
+    let backend;
+    const client = makeClient({
+      spawn: makeProtocolSpawn((frame, send, exit) => {
+        if (frame.op === 'load') {
+          backend = frame.backend;
+          loads.push([backend, frame.modelPath]);
+          send({ id: frame.id, ok: true, result: { backend } });
+        } else if (frame.op === 'transcribe') {
+          attempts.push([backend, frame.wavPath, frame.sampleRange]);
+          if (backend === 'vulkan') send({ id: frame.id, ok: false, error: { code: 'OutOfMemory' } });
+          else send({ id: frame.id, ok: true, result: { backend, text: 'same part' } });
+        } else if (frame.op === 'shutdown') {
+          send({ id: frame.id, ok: true, result: { shutdown: true } });
+          exit(0);
+        }
+      }),
+    });
+    try {
+      const sampleRange = { start: 800, end: 1600 };
+      const result = await client.transcribe({ modelPath: '/model.gguf', backend: 'vulkan', wavPath: '/a.wav', jobId: 'part', sampleRange });
+      assert(result.backend === 'cpu');
+      assert(JSON.stringify(loads) === JSON.stringify([['vulkan', '/model.gguf'], ['cpu', '/model.gguf']]));
+      assert(JSON.stringify(attempts) === JSON.stringify([['vulkan', '/a.wav', sampleRange], ['cpu', '/a.wav', sampleRange]]));
+    } finally {
+      await client.shutdown();
+    }
   });
 
   await test('native OutOfMemory during load retries once without disabling Vulkan', async () => {

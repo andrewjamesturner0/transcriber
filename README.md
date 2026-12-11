@@ -14,7 +14,7 @@ Transcriber is a desktop application that transcribes audio and video files with
 
 - Local inference. Audio, transcript text, and transcription metadata are not sent to a cloud inference service, and there is no telemetry. Model downloads are user-initiated, optional pyannote may fetch missing model assets, and an automatic update check can occur when the application starts.
 - Optional speaker labelling through [pyannote.audio](#speaker-diarization-advanced) for models whose word timing has been validated with Transcriber's merge pipeline.
-- A curated catalogue of 19 models: 12 retained Whisper choices and seven Candidate or Experimental choices from other model families. MOSS remains listed but unavailable until the pinned runtime supports it.
+- Three desktop model choices for everyday transcription, higher accuracy, and Whisper translation or speaker labelling. The app also lets you pick models you already have on disk.
 - GPU acceleration via Vulkan, with automatic detection and CPU fallback
 - Audio and video input: 9 audio formats (MP3, WAV, FLAC, OGG, M4A, AAC, WMA, WebM, DSS) and 7 video formats (MP4, MOV, AVI, MKV, WMV, FLV, 3GP). DSS is the Olympus/Philips dictation format (Standard Play only; DSS Pro/DSS2 not supported).
 - Batch processing. Queue multiple files and transcribe them sequentially.
@@ -102,11 +102,15 @@ For a description suitable for ethics applications and data management plans, se
 
 ## Model catalogue
 
-The catalogue contains 12 retained Whisper models plus Parakeet 110M, Moonshine Tiny, Nemotron 3.5, Qwen3-ASR 0.6B, Canary 180M Flash, MedASR, and MOSS Transcribe-Diarize. Whisper Small is the General purpose baseline. Whisper Large v3 is the Translation and Accuracy first baseline. The new-family entries remain Candidate or Experimental: inclusion does not mean that they have passed the release acceptance matrix.
+| Desktop choice | Model |
+| --- | --- |
+| Everyday | Parakeet TDT 0.6B v3 Q8 transcribes in 25 European languages without a language selection and returns token timestamps. |
+| Highest accuracy | Cohere Transcribe 2B Q8 transcribes in the selected language and returns text without timestamps. |
+| Translation and speaker labels | Whisper Large v3 transcribes, translates to English or works with the optional pyannote setup. |
 
-MOSS is visible for planning but cannot be downloaded or run with the pinned transcribe.cpp 0.1.3 runtime. MedASR is gated and needs accepted Hugging Face access plus a saved token. TinyDiarize and `small.en-tdrz` are absent.
+Use **Model > Change > Installed models** to pick another model you have on disk. Tiny English comes bundled for offline use. Parakeet and Cohere have Candidate status.
 
-Run `node cli.js list-models` for the complete current list, including task, status, languages, size, licence, capabilities, availability, and downloaded state. See [Model validation](docs/model-validation.md) for the evidence needed before a candidate can be promoted.
+Run `node cli.js list-models` for the full catalogue. Earlier model IDs and downloads remain available through the CLI according to each model's availability and access requirements. MOSS remains deferred, and MedASR requires Hugging Face access for downloads. See [Model validation](docs/model-validation.md) for the promotion criteria.
 
 ## CLI
 

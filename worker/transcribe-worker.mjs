@@ -1,6 +1,6 @@
-import fs from 'node:fs';
 import readline from 'node:readline';
 import { TranscribeModel } from 'transcribe-cpp';
+import wav from './wav.cjs';
 
 let model = null;
 let loaded = null;
@@ -20,46 +20,6 @@ function normalizeErrorCode(code) {
 function fail(id, error) {
   const code = normalizeErrorCode(error && (error.code || error.name));
   write({ id, ok: false, error: { code, message: error && error.message || String(error) } });
-}
-
-function readWav(path) {
-  const data = fs.readFileSync(path);
-  if (data.toString('ascii', 0, 4) !== 'RIFF' || data.toString('ascii', 8, 12) !== 'WAVE') {
-    throw Object.assign(new Error('Input must be a RIFF WAVE file'), { code: 'INVALID_AUDIO' });
-  }
-  let offset = 12;
-  let format = null;
-  let payload = null;
-  while (offset + 8 <= data.length) {
-    const kind = data.toString('ascii', offset, offset + 4);
-    const size = data.readUInt32LE(offset + 4);
-    const start = offset + 8;
-    if (kind === 'fmt ') {
-      format = {
-        encoding: data.readUInt16LE(start),
-        channels: data.readUInt16LE(start + 2),
-        sampleRate: data.readUInt32LE(start + 4),
-        bits: data.readUInt16LE(start + 14),
-      };
-    } else if (kind === 'data') {
-      payload = data.subarray(start, start + size);
-    }
-    offset = start + size + (size % 2);
-  }
-  if (!format || !payload || format.channels !== 1 || format.sampleRate !== 16000) {
-    throw Object.assign(new Error('Input must be 16 kHz mono WAV'), { code: 'INVALID_AUDIO' });
-  }
-  if (format.encoding === 1 && format.bits === 16) {
-    const pcm = new Float32Array(payload.length / 2);
-    for (let i = 0; i < pcm.length; i += 1) pcm[i] = payload.readInt16LE(i * 2) / 32768;
-    return pcm;
-  }
-  if (format.encoding === 3 && format.bits === 32) {
-    const pcm = new Float32Array(payload.length / 4);
-    for (let i = 0; i < pcm.length; i += 1) pcm[i] = payload.readFloatLE(i * 4);
-    return pcm;
-  }
-  throw Object.assign(new Error('Input WAV must contain PCM16 or float32 samples'), { code: 'INVALID_AUDIO' });
 }
 
 async function unload() {
@@ -89,7 +49,7 @@ async function handle(frame) {
     const controller = new AbortController();
     activeJob = { jobId: frame.jobId, controller };
     try {
-      const result = await model.transcribe(readWav(frame.wavPath), {
+      const result = await model.transcribe(wav.readMonoWav(frame.wavPath, frame.sampleRange), {
         ...frame.options,
         signal: controller.signal,
       });

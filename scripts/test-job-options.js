@@ -100,6 +100,21 @@ function testAutomaticLanguageIsFixedButVisible() {
     'Qwen3-ASR 0.6B detects language automatically and does not accept a language choice.');
 }
 
+function testCohereRequiresAnExplicitSupportedLanguage() {
+  const modelId = 'cohere-transcribe-03-2026';
+  for (const sourceLanguage of [null, 'auto', 'ru']) {
+    const result = view(modelId, openState({ sourceLanguage }));
+    assert.strictEqual(result.valid, true);
+    assert.strictEqual(result.effective.sourceLanguage, 'en');
+    assert.strictEqual(result.controls.sourceLanguage.enabled, true);
+    assert(!result.controls.sourceLanguage.choices.some((choice) => choice.value === 'auto'));
+  }
+  const result = view(modelId, openState({ sourceLanguage: 'fr' }));
+  assert.strictEqual(result.valid, true);
+  assert.strictEqual(result.effective.sourceLanguage, 'fr');
+  assert(result.controls.sourceLanguage.choices.some((choice) => choice.value === 'fr' && choice.label === 'French'));
+}
+
 function testTargetLanguageIsConditional() {
   const collapsedTarget = view('canary-180m-flash', openState({
     jobMode: 'transcribe', sourceLanguage: 'en',
@@ -196,6 +211,7 @@ testBrowserExport();
 testEffectiveSummary();
 testUnsupportedControlsUseCatalogueReasons();
 testAutomaticLanguageIsFixedButVisible();
+testCohereRequiresAnExplicitSupportedLanguage();
 testTargetLanguageIsConditional();
 testMultilingualModelsOfferExplicitLanguageHints();
 testMossRequiresBuiltInLabels();

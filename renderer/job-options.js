@@ -31,7 +31,7 @@
     TRANSLATION_UNSUPPORTED: (model, effective) => ({ ...effective, jobMode: 'transcribe', targetLanguage: null }),
     SOURCE_LANGUAGE_AUTO_ONLY: (model, effective) => ({ ...effective, sourceLanguage: 'auto' }),
     SOURCE_LANGUAGE_FIXED: (model, effective) => ({ ...effective, sourceLanguage: model.languages[0] }),
-    SOURCE_LANGUAGE_REQUIRED: (model, effective) => ({ ...effective, sourceLanguage: firstExplicitLanguage(model) }),
+    SOURCE_LANGUAGE_REQUIRED: (model, effective) => ({ ...effective, sourceLanguage: defaultSourceLanguage(model) }),
     SOURCE_LANGUAGE_UNSUPPORTED: (model, effective) => ({ ...effective, sourceLanguage: defaultSourceLanguage(model) }),
     SPEAKER_LABELS_UNSUPPORTED: (model, effective) => ({ ...effective, speakerLabels: false, expectedSpeakers: null }),
     SPEAKER_LABELS_REQUIRED: (model, effective) => ({ ...effective, speakerLabels: true }),
@@ -46,14 +46,14 @@
     ['ru', 'Russian'], ['uk', 'Ukrainian'], ['ar', 'Arabic'], ['hi', 'Hindi'],
     ['ja', 'Japanese'], ['ko', 'Korean'], ['zh', 'Chinese'],
   ]);
-
-  function firstExplicitLanguage(model) {
-    return model.languages.find((language) => language !== 'multilingual') || 'auto';
-  }
+  const languageNames = new Intl.DisplayNames('en-GB', { type: 'language' });
 
   function defaultSourceLanguage(model) {
     if (model.languageSelection === 'fixed') return model.languages[0];
-    if (model.languageSelection === 'required') return firstExplicitLanguage(model);
+    if (model.languageSelection === 'required') {
+      return model.languages.includes('en') ? 'en'
+        : model.languages.find((language) => language !== 'multilingual') || 'auto';
+    }
     return 'auto';
   }
 
@@ -138,7 +138,7 @@
       choices.push({ value: 'auto', label: 'Automatic' });
     }
     for (const language of model.languages) {
-      if (language !== 'multilingual') choices.push({ value: language, label: language });
+      if (language !== 'multilingual') choices.push({ value: language, label: languageNames.of(language) });
     }
     if (model.languageSelection === 'select-or-auto' && model.languages.includes('multilingual')) {
       for (const [value, name] of COMMON_MULTILINGUAL_CHOICES) {

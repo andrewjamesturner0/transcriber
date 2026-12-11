@@ -59,8 +59,7 @@ const btnCancel = document.getElementById('btn-cancel');
 let models = [];
 let pythonSetup = null;
 let hfTokenConfigured = false;
-let selectedModelId = 'small';
-let selectedTaskId = 'general-purpose';
+let selectedModelId = null;
 let modelDialogView = 'suggested';
 let modelDetailsReturnView = 'suggested';
 let modelDialogRestoreFocus = null;
@@ -84,13 +83,7 @@ let timerStartTime = null;
 
 async function loadModels() {
   models = await window.api.getModels();
-  if (!models.some((model) => model.id === selectedModelId)) {
-    selectedModelId = models[0]?.id || '';
-    selectedTaskId = window.modelChooser.defaultTaskId(selectedModel()) || null;
-  } else if (!window.modelChooser.TASKS.some((task) =>
-    task.id === selectedTaskId && task.modelId === selectedModelId)) {
-    selectedTaskId = window.modelChooser.defaultTaskId(selectedModel()) || null;
-  }
+  selectedModelId = window.modelChooser.chooseInitialModel(models, selectedModelId)?.id ?? null;
   await onModelChange();
 }
 
@@ -100,10 +93,16 @@ function selectedModel() {
 
 async function onModelChange() {
   const m = selectedModel();
-  if (!m) return;
-  const task = window.modelChooser.TASKS.find((entry) =>
-    entry.id === selectedTaskId && entry.modelId === m.id);
-  modelSummaryTitle.textContent = `${task ? task.label : 'Model'} - ${m.displayName}`;
+  btnModelDetails.disabled = transcriptionRunning || !m;
+  if (!m) {
+    modelSummaryTitle.textContent = 'No models available';
+    modelSummaryDescription.textContent = '';
+    modelSummaryStatus.hidden = true;
+    btnDownload.hidden = true;
+    refreshTranscribeAvailability();
+    return;
+  }
+  modelSummaryTitle.textContent = `${window.modelChooser.taskLabel(m.id) || 'Model'} - ${m.displayName}`;
   modelSummaryDescription.textContent = m.practicalDescription;
   const materialStatus = !m.runtimeAvailable
     ? 'Unavailable in this release.'
@@ -126,15 +125,15 @@ function refreshTranscribeAvailability() {
   const summary = queue.getSummary();
   const speakerSetupMissing = model?.pyannoteValidated && jobOptionsView?.effective.speakerLabels
     && !pythonSetup?.pyannoteInstalled;
-  const accessMissing = model?.gated && !hfTokenConfigured;
   const optionsUnavailable = jobOptionsRenderPending || !jobOptionsView?.valid
     || jobOptionsView?.modelId !== model?.id;
   btnTranscribe.disabled = transcriptionRunning || !model || !model.runtimeAvailable || !model.downloaded
-    || summary.pending === 0 || optionsUnavailable || speakerSetupMissing || accessMissing;
+    || summary.pending === 0 || optionsUnavailable || speakerSetupMissing;
 }
 
 function setRunControlsDisabled(running) {
   transcriptionRunning = running;
+  btnModelDetails.disabled = running || !selectedModel();
   btnModelChange.disabled = running;
   btnConfigureOptions.disabled = running;
   btnSelect.disabled = running;
@@ -290,14 +289,12 @@ function focusModelDialogControl(control) {
   }
 }
 
-function modelRow(model, heading, description, onChoose, options = {}) {
+function modelRow(model, heading, description, onClick, { showLanguage = false, disabled = false } = {}) {
   const row = document.createElement('button');
   row.type = 'button';
   row.className = 'model-choice-row';
-  const isCurrent = options.taskId
-    ? options.taskId === selectedTaskId
-    : model.id === selectedModelId;
-  if (isCurrent) row.setAttribute('aria-current', 'true');
+  row.disabled = disabled;
+  if (model.id === selectedModelId) row.setAttribute('aria-current', 'true');
 
   const copy = document.createElement('span');
   copy.className = 'model-choice-copy';
@@ -311,7 +308,7 @@ function modelRow(model, heading, description, onChoose, options = {}) {
   const meta = document.createElement('span');
   meta.className = 'model-choice-meta';
   const parts = [];
-  if (options.showLanguage) parts.push((model.languages || []).join(', '));
+  if (showLanguage) parts.push((model.languages || []).join(', '));
   parts.push(model.size);
   if (model.status === 'experimental') parts.push('Experimental');
   if (!model.runtimeAvailable) parts.push('Unavailable');
@@ -319,17 +316,14 @@ function modelRow(model, heading, description, onChoose, options = {}) {
 
   row.appendChild(copy);
   row.appendChild(meta);
-  row.addEventListener('click', onChoose);
+  row.addEventListener('click', onClick);
   return row;
 }
 
-function chooseModel(model, taskId = window.modelChooser.defaultTaskId(model)) {
-  if (!model.runtimeAvailable || (model.gated && !hfTokenConfigured)) return;
+function chooseModel(model) {
+  if (!model.runtimeAvailable) return;
   selectedModelId = model.id;
-  const task = window.modelChooser.TASKS.find((entry) =>
-    entry.id === taskId && entry.modelId === model.id);
-  selectedTaskId = task?.id || window.modelChooser.defaultTaskId(model) || null;
-  const roleLabel = selectedTaskId ? window.modelChooser.taskLabel(selectedTaskId) : null;
+  const roleLabel = window.modelChooser.taskLabel(model.id);
   modelSelectionStatus.textContent = roleLabel
     ? `${roleLabel} - ${model.displayName} selected.`
     : `${model.displayName} selected.`;
@@ -339,80 +333,93 @@ function chooseModel(model, taskId = window.modelChooser.defaultTaskId(model)) {
 
 function renderSuggestedModels() {
   modelDialogView = 'suggested';
-  modelDialogTitle.textContent = 'What matters for this job?';
-  modelDialogIntro.textContent = 'Choose a model for this job. You can change it later.';
+  modelDialogTitle.textContent = 'Choose a model';
+  modelDialogIntro.textContent = '';
   modelDialogBack.hidden = true;
   clearModelDialogBody();
 
   const list = document.createElement('div');
   list.className = 'model-choice-list';
   let firstChoice = null;
-  for (const { task, model } of window.modelChooser.suggestions(models)) {
+  for (const { label, model } of window.modelChooser.suggestions(models)) {
     const row = modelRow(
       model,
-      `${task.label} - ${model.displayName}`,
+      `${label} - ${model.displayName}`,
       model.practicalDescription,
-      () => chooseModel(model, task.id),
-      { taskId: task.id },
+      () => chooseModel(model),
+      { disabled: !model.runtimeAvailable },
     );
-    if (!firstChoice) firstChoice = row;
+    if (!row.disabled && !firstChoice) firstChoice = row;
     list.appendChild(row);
   }
   modelDialogBody.appendChild(list);
 
-  const showAll = document.createElement('button');
-  showAll.type = 'button';
-  showAll.className = 'text-button show-all-models';
-  showAll.textContent = `Show all ${models.length} models`;
-  showAll.addEventListener('click', renderAllModels);
-  modelDialogBody.appendChild(showAll);
-  focusModelDialogControl(firstChoice || showAll);
+  const showInstalled = document.createElement('button');
+  showInstalled.type = 'button';
+  showInstalled.className = 'text-button installed-models-button';
+  showInstalled.textContent = 'Installed models';
+  showInstalled.addEventListener('click', renderInstalledModels);
+  modelDialogBody.appendChild(showInstalled);
+  focusModelDialogControl(firstChoice || showInstalled);
 }
 
-function renderAllModels() {
-  modelDialogView = 'all';
-  modelDialogTitle.textContent = 'All models';
-  modelDialogIntro.textContent = 'Open a model to check its limits and terms.';
+async function renderInstalledModels() {
+  modelDialogView = 'installed';
+  modelDialogTitle.textContent = 'Installed models';
+  modelDialogIntro.textContent = '';
   modelDialogBack.hidden = false;
   clearModelDialogBody();
 
   const label = document.createElement('label');
   label.className = 'model-search-label';
   label.htmlFor = 'model-search';
-  label.textContent = 'Search models';
+  label.textContent = 'Search installed models';
   const search = document.createElement('input');
   search.id = 'model-search';
   search.className = 'model-search';
   search.type = 'search';
   search.placeholder = 'Name, language or use';
   const list = document.createElement('div');
-  list.className = 'model-choice-list model-all-list';
+  list.className = 'model-choice-list';
 
-  function draw(query = '') {
+  const status = document.createElement('p');
+  status.setAttribute('role', 'status');
+  status.textContent = 'Checking for installed models...';
+
+  function draw() {
     while (list.firstChild) list.removeChild(list.firstChild);
-    const entries = window.modelChooser.filterModels(window.modelChooser.orderedModels(models), query);
+    const installed = window.modelChooser.installedModels(models);
+    const entries = window.modelChooser.filterModels(installed, search.value);
     for (const model of entries) {
       list.appendChild(modelRow(
         model,
         model.displayName,
         model.practicalDescription,
-        () => renderModelDetails(model, 'all'),
+        () => renderModelDetails(model, 'installed'),
         { showLanguage: true },
       ));
     }
     if (entries.length === 0) {
       const empty = document.createElement('p');
       empty.className = 'model-list-empty';
-      empty.textContent = 'No models match that search.';
+      empty.textContent = installed.length ? 'No installed models match that search.' : 'No models are installed.';
       list.appendChild(empty);
     }
   }
-  search.addEventListener('input', () => draw(search.value));
   modelDialogBody.appendChild(label);
   modelDialogBody.appendChild(search);
+  modelDialogBody.appendChild(status);
   modelDialogBody.appendChild(list);
-  draw();
   focusModelDialogControl(search);
+  try {
+    await loadModels();
+    status.textContent = '';
+  } catch (_) {
+    status.textContent = 'Could not refresh installed models.';
+  }
+  if (!search.isConnected) return;
+  search.addEventListener('input', draw);
+  draw();
 }
 
 function detailRow(term, value, link) {
@@ -476,25 +483,12 @@ function renderModelDetails(model, returnView = modelDialogView) {
     modelDialogBody.appendChild(warning);
   }
 
-  const gatedAccessMissing = model.gated && !hfTokenConfigured;
-  if (gatedAccessMissing) {
-    const requirement = document.createElement('p');
-    requirement.className = 'model-details-warning';
-    requirement.textContent = 'Accept the model access terms and save a Hugging Face token in Settings before choosing or downloading MedASR.';
-    modelDialogBody.appendChild(requirement);
-  }
-
   const choose = document.createElement('button');
   choose.type = 'button';
   choose.className = 'btn btn-primary model-details-choose';
-  choose.disabled = !model.runtimeAvailable || gatedAccessMissing;
-  choose.textContent = !model.runtimeAvailable
-    ? 'Unavailable in this release'
-    : gatedAccessMissing ? 'Set up Hugging Face access in Settings' : 'Choose this model';
-  const detailsTaskId = returnView === 'all'
-    ? window.modelChooser.defaultTaskId(model)
-    : (model.id === selectedModelId ? selectedTaskId : window.modelChooser.defaultTaskId(model));
-  choose.addEventListener('click', () => chooseModel(model, detailsTaskId));
+  choose.disabled = !model.runtimeAvailable;
+  choose.textContent = choose.disabled ? 'Unavailable in this release' : 'Choose this model';
+  choose.addEventListener('click', () => chooseModel(model));
   modelDialogBody.appendChild(choose);
   const accessLink = modelDialogBody.querySelector('.model-access-link');
   focusModelDialogControl(choose.disabled ? (accessLink || modelDialogBack) : choose);
@@ -519,7 +513,7 @@ btnModelChange.addEventListener('click', () => openModelDialog('suggested', btnM
 btnModelDetails.addEventListener('click', () => openModelDialog('details', btnModelDetails));
 modelDialogClose.addEventListener('click', closeModelDialog);
 modelDialogBack.addEventListener('click', () => {
-  if (modelDialogView === 'details' && modelDetailsReturnView === 'all') renderAllModels();
+  if (modelDialogView === 'details' && modelDetailsReturnView === 'installed') renderInstalledModels();
   else renderSuggestedModels();
 });
 modelDialogOverlay.addEventListener('click', (event) => {

@@ -163,7 +163,7 @@ async function run() {
     const unavailableDest = path.join(temp, 'moss.gguf');
     const unavailable = await expectReject(
       downloadModel('moss-transcribe-diarize', unavailableDest),
-      /does not have an available local runtime/,
+      /deferred in this release of Transcriber/,
     );
     assert.strictEqual(unavailable.code, 'MODEL_UNAVAILABLE');
     assert.strictEqual(fs.existsSync(unavailableDest), false);

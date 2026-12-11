@@ -1,25 +1,36 @@
 // Pure model chooser helpers. Model facts always come from the IPC catalogue.
 (function initModelChooser(root) {
   const TASKS = Object.freeze([
-    { id: 'general-purpose', label: 'General purpose', modelId: 'small' },
-    { id: 'fast-english', label: 'Fast English', modelId: 'parakeet-tdt-ctc-110m' },
-    { id: 'small-download', label: 'Small download', modelId: 'moonshine-tiny' },
-    { id: 'multilingual', label: 'Multilingual', modelId: 'nemotron-3.5-0.6b' },
-    { id: 'translation', label: 'Translation', modelId: 'large-v3' },
-    { id: 'accuracy-first', label: 'Accuracy first', modelId: 'large-v3' },
+    { label: 'Everyday', modelId: 'parakeet-tdt-0.6b-v3' },
+    { label: 'Highest accuracy', modelId: 'cohere-transcribe-03-2026' },
+    { label: 'Translation and speaker labels', modelId: 'large-v3' },
   ]);
+  const INSTALLED_PREFERENCE = [TASKS[0].modelId, 'small', 'tiny.en'];
 
   function suggestions(models) {
-    return TASKS.map((task) => ({ task, model: models.find((model) => model.id === task.modelId) }))
+    return TASKS.map(({ label, modelId }) => ({ label, model: models.find((model) => model.id === modelId) }))
       .filter((entry) => entry.model);
   }
 
-  function orderedModels(models) {
-    const suggestedIds = [...new Set(TASKS.map((task) => task.modelId))];
-    return [
-      ...suggestedIds.map((id) => models.find((model) => model.id === id)).filter(Boolean),
-      ...models.filter((model) => !suggestedIds.includes(model.id)),
-    ];
+  function installedModels(models) {
+    return models.filter((model) => model.downloaded);
+  }
+
+  function taskLabel(modelId) {
+    return TASKS.find((task) => task.modelId === modelId)?.label;
+  }
+
+  function chooseInitialModel(models, selectedId) {
+    const available = models.filter((model) => model.runtimeAvailable);
+    const current = available.find((model) => model.id === selectedId);
+    if (current && (current.downloaded || taskLabel(current.id))) return current;
+
+    const installed = installedModels(available);
+    for (const modelId of INSTALLED_PREFERENCE) {
+      const model = installed.find((entry) => entry.id === modelId);
+      if (model) return model;
+    }
+    return installed[0] || suggestions(available)[0]?.model;
   }
 
   function filterModels(models, query) {
@@ -33,24 +44,11 @@
     ].some((value) => String(value || '').toLowerCase().includes(needle)));
   }
 
-  function taskLabel(taskId) {
-    return TASKS.find((task) => task.id === taskId)?.label || 'More models';
-  }
-
-  function defaultTaskId(model) {
-    if (!model) return null;
-    const matchingTasks = TASKS.filter((task) => task.modelId === model.id);
-    return matchingTasks.find((task) => task.id === model.task)?.id
-      || matchingTasks[0]?.id
-      || null;
-  }
-
   root.modelChooser = {
-    TASKS,
     suggestions,
-    orderedModels,
+    installedModels,
+    chooseInitialModel,
     filterModels,
     taskLabel,
-    defaultTaskId,
   };
 }(window));

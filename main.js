@@ -115,7 +115,7 @@ function getModelForIpc(modelId) {
     throw ipcError('INVALID_MODEL_ID', `Unknown model: ${modelId}`, 'modelId');
   }
   if (!model.runtimeAvailable) {
-    throw ipcError('MODEL_UNAVAILABLE', `${model.displayName} is deferred because the pinned local runtime does not support it.`, 'modelId');
+    throw ipcError('MODEL_UNAVAILABLE', `${model.displayName} is deferred in this release of Transcriber.`, 'modelId');
   }
   return model;
 }
@@ -410,7 +410,7 @@ ipcMain.handle('transcribe', async (event, request) => {
   } catch (error) {
     logRunnerMessage(`[TRANSCRIPTION-FAIL] ${error.message}\n${error.stack || ''}`);
     if (error.message === 'Cancelled') throw ipcError('CANCELLED', 'Cancelled');
-    if (error.code === 'AUDIO_LIMIT_EXCEEDED') {
+    if (error.code === 'AUDIO_LIMIT_EXCEEDED' || error.code === 'OUTPUT_TRUNCATED') {
       throw ipcError(error.code, error.message, 'fileId');
     }
     throw ipcError('TRANSCRIPTION_FAILED', 'Transcription failed. Check the application log for details.');

@@ -56,42 +56,49 @@ test('main flow order is Model, Job options, Audio Files, then Transcribe', () =
   assert(positions.every((position, index) => index === 0 || position > positions[index - 1]), 'main flow order is wrong');
 });
 
-test('six task-first suggestions resolve to catalogue models', () => {
+test('three task-first suggestions resolve to the intended catalogue models in order', () => {
   const suggestions = chooser.suggestions(models);
-  assert(suggestions.length === 6, `expected 6 suggestions, got ${suggestions.length}`);
-  assert(new Set(suggestions.map((entry) => entry.model.id)).size === 5, 'Large v3 should serve translation and accuracy first');
+  assert(suggestions.map(({ model }) => model.id).join(',')
+    === 'parakeet-tdt-0.6b-v3,cohere-transcribe-03-2026,large-v3', 'wrong models in the shortlist');
+  assert(suggestions.map(({ label }) => label).join(',')
+    === 'Everyday,Highest accuracy,Translation and speaker labels', 'wrong labels in the shortlist');
 });
 
-test('translation suggestion uses Whisper Large v3', () => {
-  const translation = chooser.suggestions(models).find((entry) => entry.task.id === 'translation');
-  assert(translation, 'translation suggestion is missing');
-  assert(translation.model.id === 'large-v3', `expected large-v3, got ${translation.model.id}`);
+function withInstalled(...modelIds) {
+  return models.map((model) => ({ ...model, downloaded: modelIds.includes(model.id) }));
+}
+
+test('startup favours installed Parakeet, Whisper Small, then bundled Tiny English', () => {
+  assert(chooser.chooseInitialModel(withInstalled('small', 'tiny.en', 'parakeet-tdt-0.6b-v3')).id
+    === 'parakeet-tdt-0.6b-v3', 'installed Parakeet should be first');
+  assert(chooser.chooseInitialModel(withInstalled('small', 'tiny.en')).id
+    === 'small', 'installed Whisper Small should be the first fallback');
+  assert(chooser.chooseInitialModel(withInstalled('tiny.en')).id
+    === 'tiny.en', 'bundled Tiny English should work immediately on a clean install');
+  assert(chooser.chooseInitialModel(withInstalled('medium')).id
+    === 'medium', 'an installed legacy model should beat a pending download');
+  assert(chooser.chooseInitialModel(withInstalled()).id
+    === 'parakeet-tdt-0.6b-v3', 'desktop should offer an explicit download when no model is installed');
 });
 
-test('shared models retain distinct task roles and use catalogue defaults', () => {
-  const large = models.find((model) => model.id === 'large-v3');
-  assert(chooser.defaultTaskId(large) === 'accuracy-first', 'all-model choice should use the catalogue task');
-  assert(chooser.taskLabel('translation') === 'Translation', 'translation role label is missing');
-  assert(chooser.taskLabel('accuracy-first') === 'Accuracy first', 'accuracy role label is missing');
-  assert(renderer.includes("let selectedTaskId = 'general-purpose';"), 'selected task state is missing');
-  assert(renderer.includes('() => chooseModel(model, task.id)'), 'suggestion choice should preserve its task');
-  assert(renderer.includes('options.taskId === selectedTaskId'), 'suggestion current state should use its task');
-  assert(renderer.includes('entry.id === selectedTaskId && entry.modelId === m.id'), 'summary should use the selected task');
-  assert(renderer.includes("const detailsTaskId = returnView === 'all'"), 'all-model details should derive a default task');
-  assert(renderer.includes('model.id === selectedModelId ? selectedTaskId'), 'selected model details should preserve its task');
+test('refresh preserves a selected legacy model and avoids an unavailable installed runtime', () => {
+  const installed = withInstalled('parakeet-tdt-0.6b-v3', 'medium', 'moss-transcribe-diarize');
+  assert(chooser.chooseInitialModel(installed, 'medium').id === 'medium', 'a valid selection should be kept');
+  assert(chooser.chooseInitialModel(installed, 'cohere-transcribe-03-2026').id === 'cohere-transcribe-03-2026',
+    'refresh should preserve a selected model while its download is pending');
+  assert(chooser.chooseInitialModel(withInstalled('tiny.en'), 'medium').id === 'tiny.en',
+    'refresh should fall back if an installed legacy model was removed');
+  assert(chooser.chooseInitialModel(installed, 'moss-transcribe-diarize').id === 'parakeet-tdt-0.6b-v3',
+    'a deferred runtime should never become the job model');
 });
 
-test('all 19 models are reachable and TinyDiarize stays absent', () => {
-  const ordered = chooser.orderedModels(models);
-  assert(ordered.length === 19, `expected 19 models, got ${ordered.length}`);
-  assert(new Set(ordered.map((model) => model.id)).size === 19, 'models should not be duplicated');
-  assert(!ordered.some((model) => model.id.includes('tdrz')), 'TinyDiarize must be absent');
-});
-
-test('full catalogue search covers names, uses and languages', () => {
-  assert(chooser.filterModels(models, 'medical').some((model) => model.id === 'medasr'), 'medical search should find MedASR');
-  assert(chooser.filterModels(models, 'zh').some((model) => model.id === 'moss-transcribe-diarize'), 'language search should find MOSS');
-  assert(chooser.filterModels(models, 'moonshine').some((model) => model.id === 'moonshine-tiny'), 'name search should find Moonshine');
+test('Installed models includes bundled, legacy and deferred files on disk and searches only those', () => {
+  const installed = chooser.installedModels(withInstalled('tiny.en', 'medasr', 'moss-transcribe-diarize'));
+  assert(installed.map((model) => model.id).join(',') === 'tiny.en,medasr,moss-transcribe-diarize',
+    'installed models should reflect model files on disk');
+  assert(chooser.filterModels(installed, 'medical').some((model) => model.id === 'medasr'), 'medical search should find installed MedASR');
+  assert(chooser.filterModels(installed, 'zh').some((model) => model.id === 'moss-transcribe-diarize'), 'language search should find installed MOSS');
+  assert(chooser.filterModels(installed, 'moonshine').length === 0, 'search should exclude an uninstalled model');
 });
 
 test('details layer contains the locked facts and a deferred MOSS action', () => {
@@ -115,7 +122,7 @@ test('dialog has modal semantics, transition focus, focus trap, Escape and focus
 test('selection changes only through an explicit suggestion or Choose action', () => {
   const assignments = renderer.match(/selectedModelId = model\.id/g) || [];
   assert(assignments.length === 1, `expected one selection assignment, got ${assignments.length}`);
-  assert(renderer.includes(": gatedAccessMissing ? 'Set up Hugging Face access in Settings' : 'Choose this model'"), 'details confirmation is missing');
+  assert(renderer.includes("'Choose this model'"), 'details confirmation is missing');
 });
 
 test('job options disclose core controls before advanced controls', () => {
@@ -153,6 +160,7 @@ test('run state is snapshotted once and model controls are locked', () => {
   assert(renderer.includes('modelId: runModelId'), 'transcription should use the model snapshot');
   assert(renderer.includes('options: runOptions'), 'transcription should use the option snapshot');
   assert(renderer.includes('btnModelChange.disabled = running'), 'model Change should lock during a run');
+  assert(renderer.includes('btnModelDetails.disabled = running'), 'model Details should lock during a run');
   assert(renderer.includes('btnConfigureOptions.disabled = running'), 'Configure should lock during a run');
   assert(renderer.includes('btnAdvancedOptions.disabled = true'), 'Advanced options should lock during a run');
   for (const control of [
@@ -175,9 +183,9 @@ test('finishing a run consumes successes, keeps errors and gates empty output', 
   assert(renderer.includes('btnSave.disabled = !hasOutput'), 'Save should require current output');
 });
 
-test('gated model actions require boolean HF setup state without exposing a token', () => {
+test('gated downloads require boolean HF setup state without exposing a token', () => {
   assert(renderer.includes('let hfTokenConfigured = false;'), 'defensive HF setup state is missing');
-  assert(renderer.includes('model.gated && !hfTokenConfigured'), 'gated model action guard is missing');
+  assert(renderer.includes('if (!model || (model.gated && !hfTokenConfigured)) return;'), 'gated download guard is missing');
   assert(renderer.includes("['Access', 'Accept access terms on Hugging Face', model.accessUrl]"), 'gated access link is missing');
   assert(!renderer.includes('settings.hfToken;'), 'renderer must not receive a saved token');
 });

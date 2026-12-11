@@ -61,6 +61,12 @@ The CLI runs system checks only when needed:
 
 The shared catalogue validator checks the model, job mode, languages, speaker options and repetition control before any capability probe or transcription subprocess starts. Invalid combinations exit with the catalogue's stable error code and model-specific explanation.
 
+With Cohere, pass the recording's language, for example `--source-language en`. Cohere processes long recordings in parts and returns text without transcript timestamps. If parts complete on both Vulkan and CPU, JSON reports `mixed` as the backend.
+
+```bash
+node cli.js transcribe interview.wav --model cohere-transcribe-03-2026 --source-language en --format json
+```
+
 JSON output always starts with `text`, `model`, `engine` and `backend`. It can also include `selectedLanguage`, `detectedLanguage`, `segments`, `words`, `tokens`, `timings` or `truncated` when the engine actually returns that detail. Optional fields are omitted when no detail is available. Callers do not need to know the engine's native JSON format.
 
 Pressing Ctrl+C stops the active pipeline, removes the temporary WAV, and exits 130. A second Ctrl+C is ignored; force-kill is not implemented in v1.
@@ -85,11 +91,13 @@ Fetch a model from Hugging Face into the CLI's writable per-user model directory
 
 Public models do not require a token. Gated models fail before any network request when neither token path is set and print the access-request URL from the catalogue.
 
+The desktop's **Installed models** view uses its own model folder. To download an older catalogue model for desktop use, set `TRANSCRIBER_MODEL_DIR` to that folder before running `download-model`. [Model storage](walkthrough.md#62-models)
+
 ### list-models
 
-Print the canonical 19-model catalogue, marking which entries are already on disk. Both formats include the stable id, task, status, languages, size, licence, capabilities and downloaded state. The JSON form also gives structured availability and capability fields. Candidate and Experimental are maturity states, not recommendations or acceptance results.
+Print the full catalogue, including models outside the desktop shortlist, and mark which entries are already on disk. Both formats include the stable id, task, status, languages, size, licence, capabilities and downloaded state. The JSON form also gives structured availability and capability fields. Candidate and Experimental describe how far a model has progressed through validation.
 
-MOSS Transcribe-Diarize remains visible as an experimental entry, but its runtime is marked deferred and unavailable until the pinned transcribe.cpp release supports it.
+MOSS Transcribe-Diarize remains visible as a deferred Experimental entry.
 
 | Flag | Default | Description |
 |---|---|---|

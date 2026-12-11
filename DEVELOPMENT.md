@@ -54,7 +54,7 @@ scripts/build.sh [--target win|linux|all] [--skip-deps] [--no-gpu] [--debug]
 
 The build script:
 
-1. Runs `npm install` so the exact transcribe.cpp 0.1.3 binding, Koffi 3.1.1, and target native packages from the lockfile are available.
+1. Runs `npm install` to install the pinned transcribe.cpp binding, Koffi and native packages from the lockfile.
 2. Verifies the requested Windows x64 or Linux x64 transcribe.cpp native runtime.
 3. Downloads the bundled `ggml-tiny.en.bin` fallback when it is absent.
 4. Fetches or builds whisper.cpp and FFmpeg under `bin/{win,linux}/` unless `--skip-deps` is used.
@@ -98,7 +98,7 @@ electron-builder.yml          ASAR, extra resources, and package targets
 renderer/
   index.html                  Single-window UI
   renderer.js                 DOM wiring and queue execution
-  model-chooser.js            Progressive 19-model chooser state
+  model-chooser.js            Desktop shortlist and installed models
   job-options.js              Capability-driven current-job option state
   queue.js                    Serial queue state
   media-extensions.js         Accepted media extensions
@@ -107,7 +107,7 @@ renderer/
   style.css                   Application styles
   fonts/                      Bundled fonts
 lib/
-  model-catalogue.js          Canonical 19-model metadata and option validation
+  model-catalogue.js          Model metadata and option validation
   models.js                   Download paths, downloaded state, and secure downloads
   transcript-result.js        Engine-neutral result validation and normalisation
   engine-adapters.js          Engine selector
@@ -168,7 +168,7 @@ Every job uses one model and a complete file. The GUI processes queued files ser
 
 ## Catalogue and downloads
 
-`lib/model-catalogue.js` is the single capability source for all 19 entries. It records status, engine, source revision, checksum, size, licence, languages, timing, pyannote validation, supported backends, and job-option rules. The 12 Whisper entries are Recommended baselines. Parakeet, Moonshine, and Nemotron are Candidates. Qwen3-ASR, Canary, MedASR, and MOSS are Experimental. MOSS is visible but has `runtimeAvailable: false` with the pinned transcribe.cpp 0.1.3 runtime.
+`lib/model-catalogue.js` records each model's status, engine, source revision, checksum, size, licence, languages, timing, pyannote validation, backends and job-option rules. The Whisper entries supply the existing baselines. Parakeet and Cohere have Candidate status. MOSS remains deferred in Transcriber.
 
 `lib/models.js` downloads to a `.download` file, checks SHA-256, and renames only after verification. Failed and interrupted partials are removed. Hugging Face bearer tokens are attached only to approved Hugging Face HTTPS hosts and are reconsidered after every redirect. MedASR is gated and requires accepted upstream access. A model counts as downloaded when its expected file exists.
 

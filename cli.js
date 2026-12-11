@@ -231,7 +231,7 @@ async function cmdTranscribe(argv) {
   }
 
   if (modelSpec.runtimeAvailable === false) {
-    die(`transcribe: ${modelSpec.displayName} is deferred until a compatible ${modelSpec.engine} release is available.`);
+    die(`transcribe: ${modelSpec.displayName} is deferred in this release of Transcriber.`);
   }
 
   const optionValidation = models.validateJobOptions(modelId, {
@@ -409,7 +409,7 @@ async function cmdDownloadModel(argv) {
   }
 
   if (modelSpec.runtimeAvailable === false) {
-    die(`download-model: ${modelSpec.displayName} is deferred until a compatible ${modelSpec.engine} release is available.`);
+    die(`download-model: ${modelSpec.displayName} is deferred in this release of Transcriber.`);
   }
 
   if (modelSpec.gated && !hfToken) {

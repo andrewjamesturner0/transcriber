@@ -4,9 +4,9 @@
 
 Transcriber is a single-user Electron desktop app for local audio and video transcription. It has no cloud inference, account system, telemetry, database, or persistent queue. Windows x64 and Linux x64 are the supported package targets for the current model playground.
 
-The app keeps whisper.cpp as the reliable engine for 12 retained Whisper models and adds seven curated new-family entries through transcribe.cpp. The catalogue has 19 entries in total. Parakeet, Moonshine, and Nemotron are Candidates. Qwen3-ASR, Canary, MedASR, and MOSS are Experimental. MOSS is visible but unavailable because the pinned transcribe.cpp 0.1.3 runtime does not support it.
+The desktop picker presents Parakeet TDT 0.6B v3 Q8, Cohere Transcribe 2B Q8 and Whisper Large v3. Its Installed models view includes earlier models found on disk. The CLI exposes the full catalogue across whisper.cpp and transcribe.cpp. MOSS remains deferred in Transcriber.
 
-Catalogue inclusion is not a recommendation. The current General purpose baseline is Whisper Small, and Whisper Large v3 supplies the Translation and Accuracy first baselines. New-family entries must pass the evidence gates in [model-validation.md](model-validation.md) before promotion.
+Parakeet and Cohere have Candidate status. New-family entries must pass the evidence gates in [model-validation.md](model-validation.md) before promotion.
 
 ## 2. The architecture in one view
 
@@ -39,7 +39,7 @@ The renderer uses a narrow context bridge from `preload.js`. It never receives f
 
 ## 3. The catalogue contract
 
-`lib/model-catalogue.js` is the shared source of truth for all 19 models. Each record includes:
+`lib/model-catalogue.js` defines the models available to the desktop app and CLI. Each record includes the following fields.
 
 - stable ID, display name, task, and maturity status;
 - engine and model family;
@@ -61,7 +61,7 @@ TinyDiarize and `small.en-tdrz` are not in this catalogue.
 
 ### 4.1 Conversion and limits
 
-`lib/transcription-runner.js` converts each input to a collision-safe temporary WAV through bundled FFmpeg. After conversion it reads the WAV duration and enforces any catalogue audio limit before inference. MedASR, for example, rejects a file longer than about 400 seconds. The renderer queue catches that per-file error and continues with later pending files.
+`lib/transcription-runner.js` converts each input to a temporary WAV through bundled FFmpeg and enforces any whole-file duration limit. MedASR, for example, rejects a file longer than about 400 seconds. Cohere has a separate per-call limit. The runner splits its WAV into parts and the worker reads the assigned sample range for each call. The renderer queue catches per-file failures and continues with later pending files.
 
 ### 4.2 Engine selection
 

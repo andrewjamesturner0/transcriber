@@ -6,14 +6,14 @@ A limited set of speech models selected and described by Transcriber for useful,
 **Recommended models**
 Models that have passed the evidence required for normal work. A suggested task row can point to a Candidate without making it Recommended.
 
-**Expanded catalogue**
-The searchable full 19-model list opened with "Show all 19 models".
+**Installed models**
+The searchable desktop list of models already on disk, including the bundled Tiny English model.
 
 **Experimental model**
 A curated model with limited validation, unusual constraints, or known issues that is labelled separately from models recommended for normal work.
 
-**Accuracy first**
-A recommended transcription choice that favours recognition quality over model size, memory use, and speed.
+**Highest accuracy**
+The desktop choice for a quality-focused transcription model. Cohere currently fills this role and has Candidate status.
 
 **Options card**
 The Job options section in the main flow. It contains current-job choices and adapts them to the selected model.

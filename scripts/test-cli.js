@@ -214,6 +214,14 @@ test('translation rejects an unsupported language pair', () => withEmptyInput((f
   assert(r.stderr.includes('TRANSLATION_PAIR_UNSUPPORTED'), `expected shared code, got: ${r.stderr}`);
 }));
 
+test('Whisper Turbo variants reject translation requests', () => withEmptyInput((file) => {
+  for (const id of ['large-v3-turbo', 'large-v3-turbo-q5_0']) {
+    const r = runCli(['transcribe', '--model', id, '--job-mode', 'translate', '--source-language', 'fr', '--target-language', 'en', file]);
+    assert(r.status !== 0, `${id} should fail`);
+    assert(r.stderr.includes('TRANSLATION_UNSUPPORTED'), `expected shared code for ${id}, got: ${r.stderr}`);
+  }
+}));
+
 test('source language uses the shared fixed-language validation', () => withEmptyInput((file) => {
   const r = runCli(['transcribe', '--model', 'tiny.en', '--source-language', 'fr', file]);
   assert(r.status !== 0, 'should fail');
@@ -231,6 +239,16 @@ test('required source language is enforced before subprocess work', () => withEm
   const r = runCli(['transcribe', '--model', 'canary-180m-flash', file]);
   assert(r.status !== 0, 'should fail');
   assert(r.stderr.includes('SOURCE_LANGUAGE_REQUIRED'), `expected shared code, got: ${r.stderr}`);
+}));
+
+test('Cohere requires a supported recording language', () => withEmptyInput((file) => {
+  const missing = runCli(['transcribe', '--model', 'cohere-transcribe-03-2026', file]);
+  assert(missing.status !== 0, 'missing language should fail');
+  assert(missing.stderr.includes('SOURCE_LANGUAGE_REQUIRED'), `expected required language code, got: ${missing.stderr}`);
+
+  const unsupported = runCli(['transcribe', '--model', 'cohere-transcribe-03-2026', '--source-language', 'multilingual', file]);
+  assert(unsupported.status !== 0, 'unsupported language should fail');
+  assert(unsupported.stderr.includes('SOURCE_LANGUAGE_UNSUPPORTED'), `expected unsupported language code, got: ${unsupported.stderr}`);
 }));
 
 test('reduce repeated text rejects unsupported models', () => withEmptyInput((file) => {
@@ -262,7 +280,7 @@ test('MOSS remains visible but transcription is deferred', () => withEmptyInput(
   const r = runCli(['transcribe', '--model', 'moss-transcribe-diarize', file]);
   assert(r.status !== 0, 'should fail');
   assert(r.stderr.includes('deferred'), `expected deferred explanation, got: ${r.stderr}`);
-  assert(r.stderr.includes('compatible transcribe.cpp release'), 'should explain runtime availability');
+  assert(r.stderr.includes('deferred in this release of Transcriber'), 'should explain availability in the app');
 }));
 
 test('transcribe --num-speakers requires a positive integer', () => {
@@ -319,7 +337,7 @@ test('download-model rejects a deferred runtime before network work', () => {
   const r = runCli(['download-model', 'moss-transcribe-diarize']);
   assert(r.status !== 0, 'should fail');
   assert(r.stderr.includes('deferred'), `expected deferred explanation, got: ${r.stderr}`);
-  assert(r.stderr.includes('compatible transcribe.cpp release'), 'should explain runtime availability');
+  assert(r.stderr.includes('deferred in this release of Transcriber'), 'should explain availability in the app');
 });
 
 test('non-Whisper SIGINT awaits shutdown and exits promptly', async () => {
@@ -463,7 +481,7 @@ test('list-models --json emits valid JSON to stdout', () => {
   assert(r.status === 0, `expected exit 0, got ${r.status}`);
   const parsed = JSON.parse(r.stdout);
   assert(Array.isArray(parsed), 'should be an array');
-  assert(parsed.length === 19, `should have all 19 curated models, got ${parsed.length}`);
+  assert(parsed.length === 21, `should have all 21 curated models, got ${parsed.length}`);
   assert(parsed.every((m) => typeof m.id === 'string'), 'every entry should have id');
   assert(parsed.every((m) => typeof m.downloaded === 'boolean'), 'every entry should have downloaded flag');
   for (const model of parsed) {
@@ -476,6 +494,9 @@ test('list-models --json emits valid JSON to stdout', () => {
   }
   assert(!r.stdout.includes('sha256'), 'presentation JSON should omit checksums');
   assert(!r.stdout.includes('repository'), 'presentation JSON should omit internal repository fields');
+  for (const id of ['parakeet-tdt-0.6b-v3', 'cohere-transcribe-03-2026', 'parakeet-tdt-ctc-110m', 'medium.en']) {
+    assert(parsed.some((model) => model.id === id), `CLI should list ${id}`);
+  }
   const moss = parsed.find((model) => model.id === 'moss-transcribe-diarize');
   assert(moss.status === 'experimental', 'MOSS should remain experimental');
   assert(moss.availability === 'deferred', 'MOSS should be deferred');

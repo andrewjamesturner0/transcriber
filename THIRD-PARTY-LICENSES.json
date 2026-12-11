@@ -53,7 +53,7 @@
     "license": "MIT",
     "description": "Local inference engine and Node.js binding",
     "url": "https://github.com/handy-computer/transcribe.cpp",
-    "text": "Copyright (c) the transcribe.cpp authors. Licensed under the MIT License. The application pins the transcribe-cpp binding and Linux/Windows CPU/Vulkan native packages at version 0.1.3."
+    "text": "Copyright (c) the transcribe.cpp authors. Licensed under the MIT License. The application pins the transcribe-cpp binding and Linux/Windows CPU/Vulkan native packages at version 0.5.2."
   },
   {
     "name": "Koffi",
@@ -61,6 +61,22 @@
     "description": "Foreign-function interface used by transcribe.cpp",
     "url": "https://github.com/Koromix/koffi",
     "text": "Copyright (c) Niels Martignene and Koffi contributors. Licensed under the MIT License."
+  },
+  {
+    "name": "Parakeet TDT 0.6B v3 model",
+    "modelId": "parakeet-tdt-0.6b-v3",
+    "license": "CC BY 4.0",
+    "description": "Optional NVIDIA multilingual speech-recognition model",
+    "url": "https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf",
+    "text": "NVIDIA Parakeet TDT 0.6B v3, converted to GGUF by Handy. Licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). The original model is at https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3. The model is downloaded separately at the user's request."
+  },
+  {
+    "name": "Cohere Transcribe 2B model",
+    "modelId": "cohere-transcribe-03-2026",
+    "license": "Apache-2.0",
+    "description": "Optional Cohere Labs multilingual speech-recognition model",
+    "url": "https://huggingface.co/handy-computer/cohere-transcribe-03-2026-gguf",
+    "text": "Cohere Labs Cohere Transcribe 2B, converted to GGUF by Handy. Licensed under Apache License 2.0. The original model is at https://huggingface.co/CohereLabs/cohere-transcribe-03-2026. The model is downloaded separately at the user's request."
   },
   {
     "name": "Parakeet TDT-CTC 110M model",
