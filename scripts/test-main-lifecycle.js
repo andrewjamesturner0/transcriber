@@ -14,6 +14,7 @@ const deferred = () => { let resolve; const promise = new Promise((done) => { re
     const gpu = deferred();
     const received = [];
     let disposed = 0;
+    let shutdowns = 0;
     const caps = {
       detect() {}, detectGpu: () => gpu.promise, getActiveBackend: () => 'cpu',
       dispose: async () => { disposed++; }, getPythonInfo: async () => ({}),
@@ -53,8 +54,10 @@ const deferred = () => { let resolve; const promise = new Promise((done) => { re
     checks += 2;
     const store = main.events.find((item) => item.runnerStore).runnerStore;
     assert.equal(path.dirname(store.getModelPath('base')), path.join(directory, 'models'));
-    const bundledTiny = main.invoke('get-models');
-    assert.ok((await bundledTiny).length > 0);
+    const desktopModels = await main.invoke('get-models');
+    assert.ok(desktopModels.some((model) => model.id === 'cohere-transcribe-2.0-nano'));
+    assert.ok(desktopModels.some((model) => model.id === 'small.en-tdrz'));
+    assert.ok(!desktopModels.some((model) => model.id === 'cohere-transcribe-03-2026' || model.id === 'moss-transcribe-diarize'));
     checks++;
 
     // Reserve all operation kinds, then ensure repeated quit closes admission and waits.
@@ -62,11 +65,14 @@ const deferred = () => { let resolve; const promise = new Promise((done) => { re
     // Use a fresh main so the completed transcription stub does not hide waiting work.
     const main2 = loadMain({
       directory, capabilities: caps,
-      runner: { runTranscription: async ({ signal }) => {
-        signals.transcription = signal;
-        await work.promise;
-        throw new Error('Cancelled');
-      } },
+      runner: {
+        runTranscription: async ({ signal }) => {
+          signals.transcription = signal;
+          await work.promise;
+          throw new Error('Cancelled');
+        },
+        shutdown: async () => { shutdowns++; },
+      },
       setup: { prepare: async ({ signal }) => { signals.setup = signal; await setup.promise; return {}; } },
       install: async ({ signal }) => { signals.download = signal; await download.promise; throw new Error('Cancelled'); },
     });
@@ -89,6 +95,7 @@ const deferred = () => { let resolve; const promise = new Promise((done) => { re
     while (!main2.events.includes('quit') && Date.now() < deadline) await tick();
     assert.deepEqual(main2.events.filter((item) => item === 'quit'), ['quit']);
     assert.equal(disposed, 1);
+    assert.equal(shutdowns, 1);
     main2.windows[0].destroy();
     main2.updater.emit('update-available', { version: '2.0.0' });
     main2.updater.emit('update-downloaded', { version: '2.0.0' });
@@ -99,12 +106,13 @@ const deferred = () => { let resolve; const promise = new Promise((done) => { re
     let flushed = false;
     const main3 = loadMain({
       directory, capabilities: caps,
-      runner: { runTranscription: async () => result },
+      runner: { runTranscription: async () => result, shutdown: async () => { shutdowns++; } },
       logger: { write() {}, flush: async () => {}, close: async () => { flushed = true; throw new Error('disk unavailable'); } },
     });
     await tick();
     await main3.invoke('install-update');
     assert.equal(flushed, true);
+    assert.equal(shutdowns, 2);
     assert.equal(main3.events.filter((item) => item === 'install').length, 1);
     checks++;
     console.log('Main lifecycle: ' + checks + ' integration checks passed');

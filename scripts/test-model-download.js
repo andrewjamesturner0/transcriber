@@ -5,13 +5,18 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { EventEmitter } = require('events');
+const { createHash } = require('crypto');
 const { PassThrough, Writable } = require('stream');
 const { spawnSync } = require('child_process');
 const { createModelDownloader } = require('../lib/model-download');
 
 function transport(routes) {
   const requests = [];
-  const get = (url, callback) => {
+  const get = (url, options, callback) => {
+    if (typeof options === 'function') {
+      callback = options;
+      options = {};
+    }
     const request = new EventEmitter();
     request.destroyed = false;
     request.destroy = (error) => {
@@ -19,7 +24,7 @@ function transport(routes) {
       request.destroyed = true;
       if (error) process.nextTick(() => request.emit('error', error));
     };
-    requests.push({ url, request });
+    requests.push({ url, request, options });
     process.nextTick(() => {
       const route = routes[url];
       assert(route, `Unexpected URL: ${url}`);
@@ -107,6 +112,23 @@ async function run() {
       assert.equal(mock.requests.length, 3);
       assert.equal(fs.readFileSync(destPath, 'utf8'), 'weights');
     });
+    await check('gated download keeps credentials on the original host and checks SHA-256', async (destPath) => {
+      const mock = transport({
+        [url]: body('', { location: '/next' }, 302),
+        'https://example.test/next': body('', { location: 'https://cdn.test/final' }, 307),
+        'https://cdn.test/final': body('weights'),
+      });
+      const expectedSha256 = createHash('sha256').update('weights').digest('hex');
+      await createModelDownloader({ get: mock.get })({ url, destPath, hfToken: 'test-token', expectedSha256 });
+      assert.deepEqual(mock.requests.map(({ options }) => options.headers?.Authorization), [
+        'Bearer test-token', 'Bearer test-token', undefined,
+      ]);
+      assert.equal(fs.readFileSync(destPath, 'utf8'), 'weights');
+    });
+    await check('wrong SHA-256 does not publish the download', async (destPath) => {
+      await assert.rejects(downloader(body('wrong weights'))({ url, destPath, expectedSha256: '0'.repeat(64) }), /SHA-256/);
+      assert(!fs.existsSync(destPath));
+    });
     for (const [name, route, pattern, options] of [
       ['HTTP failure', body('error', {}, 503), /HTTP 503/],
       ['missing redirect location', body('', {}, 302), /no location/],
@@ -146,6 +168,11 @@ async function run() {
           const response = new PassThrough();
           response.statusCode = 302;
           response.headers = { location: '/next' };
+          const destroy = response.destroy.bind(response);
+          response.destroy = () => {
+            response.emit('aborted');
+            destroy();
+          };
           callback(response);
           setImmediate(() => response.emit('error', new Error('discarded response reset')));
         },

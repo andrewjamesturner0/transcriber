@@ -1,8 +1,8 @@
 # Transcriber CLI
 
-A command-line interface to the same transcription pipeline used by the GUI: FFmpeg converts the input to 16 kHz mono WAV, whisper.cpp transcribes it, and pyannote (optional) labels speakers. No window subsystem is launched, so the CLI is suitable for headless servers, faster dev loops, and programmatic use.
+The CLI uses the same local transcription pipeline as the desktop app. FFmpeg converts the input to 16 kHz mono WAV. The chosen model runs in whisper.cpp or transcribe.cpp. Whisper models can use pyannote for optional speaker labelling. The CLI runs without opening a window.
 
-The CLI is an in-repo entry point. After cloning and preparing the platform binaries and a Whisper model (see [DEVELOPMENT.md](../DEVELOPMENT.md)), invoke it as:
+The CLI is an in-repo entry point. After cloning and preparing the platform binaries and your chosen model (see [DEVELOPMENT.md](../DEVELOPMENT.md)), invoke it as:
 
 ```
 node cli.js <subcommand> [options]
@@ -38,9 +38,12 @@ Run the full pipeline on one input audio or video file.
 
 | Flag | Default | Description |
 |---|---|---|
-| `--model <id>` | `tiny.en` | Whisper model id; see `list-models` for choices. |
-| `--backend auto\|cpu\|vulkan` | `auto` | Whisper backend. `auto` probes Vulkan and falls back to CPU. `cpu` skips the GPU probe entirely. |
-| `--format txt\|json` | `txt` | Output format. `txt` is plain transcript text. `json` is the full whisper JSON (segments with timestamps), augmented with speaker labels when `--diarize` is on. |
+| `--model <id>` | `tiny.en` | Model ID from `list-models`. |
+| `--backend auto\|cpu\|vulkan` | `auto` | Local inference backend. `auto` probes Vulkan and falls back to CPU. `cpu` skips the GPU probe entirely. |
+| `--job-mode transcribe\|translate` | `transcribe` | Selected models support translation. |
+| `--source-language <id>` | model default | Source language or `auto`, depending on the model. |
+| `--target-language <id>` | none | Target language for translation. |
+| `--format txt\|json` | `txt` | Output format. Whisper JSON includes speaker labels when requested and available. transcribe.cpp JSON includes the model, engine, backend and any timings returned by the model. |
 | `--output <path>` | stdout | Write output to a file instead of stdout. |
 | `--diarize` | off | Label speakers: word alignment, then Community-1 speaker diarisation, as in the app. Requires Python 3.10 to 3.13, the pinned packages and the prepared local models (see [the setup guide](diarization-setup.md)). Inference needs no token. |
 | `--alignment forced\|whisper` | `forced` with `--diarize` | Evaluation only. Word timing for speaker assignment: `forced` matches the existing words to the audio; `whisper` skips alignment and uses Whisper's own word timing. Requires `--diarize`. |
@@ -51,7 +54,12 @@ Run the full pipeline on one input audio or video file.
 | `--quiet` | off | Suppress progress output on stderr. Errors still appear. |
 | `-h`, `--help` | | Print help text and exit 0. |
 
-English-only models select English explicitly; multilingual models pass `-l auto` and detect the source language. There is no CLI source-language flag. This applies to plain text, JSON and speaker-labelled jobs.
+The default language comes from the model. Cohere Transcribe 2 and Nano can detect the language and return word timestamps. The March 2026 Cohere model and Canary require `--source-language`. Run those models from the CLI. The desktop dropdown lists models that can transcribe without a language choice. Gated models appear there after download into the desktop model folder.
+
+```bash
+node cli.js download-model cohere-transcribe-2.0-nano
+node cli.js transcribe interview.wav --model cohere-transcribe-2.0-nano --format json
+```
 
 Capability detection is lazy:
 
@@ -72,18 +80,18 @@ done
 
 ### download-model
 
-Fetch a model from Hugging Face into the repository's `models/` folder. A nonempty existing model is a no-op; a zero-length file is unavailable and can be replaced. Downloads follow HTTPS redirects, reject failed/empty/truncated responses, and install through a unique temporary file only after the transfer finishes. A failed or cancelled transfer does not become a model. This runtime check does not establish a model's cryptographic identity. Ctrl+C cleans the partial transfer and exits 130.
+Fetch a model from Hugging Face into the repository's `models/` folder. Set `TRANSCRIBER_MODEL_DIR` to use another folder, such as the desktop app's writable model folder. Set `HF_TOKEN` after requesting Hugging Face access if the model is gated. A nonempty existing model is a no-op; a zero-length file is unavailable and can be replaced. Downloads follow HTTPS redirects, reject failed/empty/truncated responses, and install through a unique temporary file only after the transfer finishes. A failed or cancelled transfer does not become a model. Downloads for transcribe.cpp models must match the SHA-256 recorded in the catalogue. Ctrl+C cleans the partial transfer and exits 130.
 
 | Flag | Default | Description |
 |---|---|---|
 | `--quiet` | off | Suppress the progress percentage on stderr. |
 | `-h`, `--help` | | Print help text and exit 0. |
 
-There is no `--force` flag. To re-download, delete the `.bin` file first.
+There is no `--force` flag. To re-download, delete the model file first.
 
 ### list-models
 
-Print the canonical model list defined in `lib/models.js`, marking which are already on disk.
+List the models and show their engine, validation status and whether they are already on disk. MOSS Transcribe-Diarize is deferred.
 
 | Flag | Default | Description |
 |---|---|---|
@@ -178,9 +186,10 @@ node cli.js list-models --json | jq -r '.[] | select(.id=="small.en") | .id' \
 
 The CLI assumes the platform binaries and any required models are already present:
 
-- `bin/<platform>/<backend>/whisper-cli[.exe]`
+- `bin/<platform>/<backend>/whisper-cli[.exe]` for Whisper
+- Node 22 or newer and the pinned dependencies from `npm ci` for transcribe.cpp
 - `bin/<platform>/ffmpeg[.exe]`
-- Repository `models/<filename>` for the chosen model (for example `models/ggml-small.en.bin`; see `lib/models.js`). This is separate from the GUI's writable `app.getPath('userData')/models` folder; the GUI also falls back to its bundled `models/` files.
+- Repository `models/<filename>` for the chosen model (for example `models/ggml-small.en.bin`; see `lib/model-catalogue.js`). This is separate from the GUI's writable `app.getPath('userData')/models` folder; the GUI also falls back to its bundled `models/` files.
 
 Run `scripts/setup.sh` on Linux, or follow the Windows-native setup in [DEVELOPMENT.md](../DEVELOPMENT.md#windows-native-build). `scripts/build.sh --skip-deps` verifies the existing bundled model and binary provenance before packaging; it does not fetch dependencies and refuses old caches with unknown identity. If a binary is missing, the CLI exits non-zero with an error naming the missing file. It does not fetch binaries itself.
 

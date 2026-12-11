@@ -68,7 +68,7 @@ The script runs these steps:
    - **Windows**: pre-built CPU `whisper-cli.exe` + DLLs from [whisper.cpp releases](https://github.com/ggml-org/whisper.cpp/releases), `ffmpeg.exe` from [gyan.dev](https://www.gyan.dev/ffmpeg/builds/)
    - **Linux**: clones whisper.cpp, builds CPU and Vulkan variants with cmake, downloads static ffmpeg from [johnvansickle.com](https://johnvansickle.com/ffmpeg/)
    - Vulkan binaries: for Linux, built from source (requires Vulkan SDK); for Windows, Vulkan binaries are built in CI only (local Windows builds download pre-built CPU binaries). Skipped with `--no-gpu`
-4. Runs `electron-builder` to produce the distributable in `dist/`
+4. Runs `electron-builder` to produce the distributable in `dist/`. For a cross-build, the packaging hook installs the target platform's locked transcribe.cpp and Koffi packages.
 
 `scripts/build-deps.js` shares the fetch/identity policy with both local scripts
 and the native Windows/Linux release workflow. Whisper source must match the
@@ -277,11 +277,12 @@ See [the walkthrough](docs/walkthrough.md) for the module and data-flow overview
 
 - `lib/paths.js` owns all binary-path resolution: `getPlatformDir()` resolves `win`/`linux`/`mac`, `getResourcePath()` handles dev vs. packaged, `getWhisperBinary(backend)` and `getFfmpegBinary()` return binary paths
 - `lib/capabilities.js` consolidates GPU backend detection, DTW support probing, and Python/pyannote availability into a single module (formerly scattered global state in main.js)
-- `lib/transcription-runner.js` orchestrates the FFmpeg -> whisper -> diarize pipeline via a `createTranscriptionRunner` factory. Long-lived dependencies (binary paths, spawn, capabilities) are bound at construction time; per-call job parameters (file, model, options, callbacks, signal) are passed to `runTranscription`. Composes `lib/whisper-runner.js` for the whisper step.
-- Transcription flow: FFmpeg converts input to 16 kHz mono WAV, then whisper-cli transcribes. Pyannote jobs request full JSON, keep flash attention and re-time words with forced alignment by default (Whisper token timing is the fallback). Explicit CLI `--dtw` adds `--dtw <preset> --no-flash-attn` where supported. Forced jobs skip DTW and align the same text before speaker inference.
+- `lib/transcription-runner.js` coordinates audio conversion, inference and optional Whisper speaker labelling. The CLI and desktop share its `createTranscriptionRunner` factory.
+- Transcription flow: FFmpeg converts input to 16 kHz mono WAV. The model catalogue selects whisper-cli or the isolated transcribe.cpp worker. The worker runs with Electron's bundled Node in packaged builds. For CLI development, run `npm ci` with Node 22 or newer. Linux and Windows x64 release jobs verify the pinned runtime and start the worker from the packaged app.
+- Whisper speaker labelling: Pyannote jobs request full JSON, keep flash attention and re-time words with forced alignment by default (Whisper token timing is the fallback). Explicit CLI `--dtw` adds `--dtw <preset> --no-flash-attn` where supported. Forced jobs skip DTW and align the same text before speaker inference.
 - Whisper thread count: `options.threads || 4` in `lib/whisper-runner.js`; GUI and CLI use the default four threads.
 - Linux/macOS set `LD_LIBRARY_PATH`/`DYLD_LIBRARY_PATH` for whisper shared libs
-- `lib/models.js` defines canonical metadata (13 entries). `lib/model-store.js` owns availability, paths and installation; `lib/model-download.js` handles atomic HTTPS transfers. GUI downloads go to `app.getPath('userData')/models`, prefer writable files and fall back to bundled `resources/models` (repository `models/` in development). CLI downloads stay in repository `models/`; listing, inference and downloading use the same store in each caller.
+- `lib/model-catalogue.js` defines model metadata and capabilities. The model store checks availability and handles installation. The desktop uses its writable user data folder and falls back to the bundled models. The CLI writes to `TRANSCRIBER_MODEL_DIR` when set and uses the repository's `models/` otherwise.
 - English-only models pass `-l en`; multilingual models pass `-l auto` across plain, JSON and speaker-labelled paths.
 - GUI IPC returns canonical `text` plus a versioned `transcript` structure with blocks, speakers, attribution, alignment and warnings. The legacy string IPC adapter remains available. The renderer reads blocks directly and uses canonical text for copy/save.
 - Queue results/errors are retained in memory until removed or cleared. Each batch captures only its initial pending IDs; new items wait for the next batch. Cancellation marks the active item cancelled and preserves unstarted work. The renderer reads model/options for each file, keeps batch errors/fallback warnings visible and restores controls in `finally`.

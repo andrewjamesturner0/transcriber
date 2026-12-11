@@ -97,7 +97,9 @@ test('getDownloadUrl uses default repo when hfRepo absent', () => {
 test('listModels returns array with downloaded flags', () => {
   const all = models.listModels();
   assert(Array.isArray(all), 'should return an array');
-  assert(all.length === 13, `expected 13 models, got ${all.length}`);
+  assert(all.filter((m) => m.engine === 'whisper.cpp').length === 13, 'expected all 13 existing Whisper models');
+  assert(all.some((m) => m.id === 'cohere-transcribe-2.0-nano' && m.engine === 'transcribe.cpp'), 'expected Cohere Nano');
+  assert(all.some((m) => m.id === 'moss-transcribe-diarize' && m.runtimeAvailable === false), 'expected deferred MOSS');
 
   for (const m of all) {
     assert(typeof m.id === 'string', 'each model should have id');

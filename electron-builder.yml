@@ -1,6 +1,7 @@
 appId: com.transcriber.app
 productName: Transcriber
 icon: assets/icon-512.png
+beforePack: scripts/prepare-transcribe-runtime.js
 directories:
   output: dist
 
@@ -12,6 +13,7 @@ files:
   - "lib/**"
   - "renderer/**"
   - "assets/**"
+  - "worker/**"
   - "docs/**"
   - "README.md"
   - "DEVELOPMENT.md"
@@ -28,11 +30,18 @@ files:
   - "!Examples/**"
   - "!.build-whisper/**"
 
+asarUnpack:
+  - "worker/**"
+  - "node_modules/transcribe-cpp/**"
+  - "node_modules/koffi/**"
+  - "node_modules/@koromix/koffi-*/**"
+  - "node_modules/@transcribe-cpp/**"
+
 extraResources:
   - from: models/
     to: models/
     filter:
-      - "**/*"
+      - "ggml-tiny.en.bin"
   - from: lib/diarize.py
     to: lib/diarize.py
   - from: lib/requirements.txt

@@ -84,8 +84,11 @@ function shutdown(install = false) {
     const probes = capabilities ? capabilities.dispose() : Promise.resolve();
     shutdownPromise = operations.close({
       flush: async () => {
-        await probes;
-        await logger.close();
+        try {
+          await Promise.all([probes, transcriptionRunner?.shutdown()]);
+        } finally {
+          await logger.close();
+        }
       },
     }).then((result) => {
       if (result.timedOut) logWrite('Shutdown timed out: ' + result.pending.join(', '));
@@ -205,7 +208,12 @@ ipcMain.handle('select-files', async () => {
 });
 
 ipcMain.handle('get-models', async () => {
-  return modelStore.listModels();
+  return modelStore.listModels()
+    .filter((model) => model.runtimeAvailable && model.languageSelection !== 'required'
+      && (!model.gated || model.downloaded))
+    .map(({ id, label, size, downloaded, pyannoteValidated, repetitionControl }) => ({
+      id, label, size, downloaded, pyannoteValidated, repetitionControl,
+    }));
 });
 
 ipcMain.handle('download-model', (event, modelId) => {

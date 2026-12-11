@@ -47,7 +47,10 @@ jobs:
           cmake --install .build-spirv-headers/build --config Release
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
+
+      - name: Verify transcribe.cpp runtime
+        run: node scripts/verify-transcribe-runtime.js win32-x64
 
       - name: Create directories
         shell: pwsh
@@ -104,6 +107,9 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
+      - name: Smoke packaged transcribe.cpp worker
+        run: node scripts/smoke-packaged-worker.js "dist/win-unpacked/Transcriber.exe" "dist/win-unpacked/resources/app.asar.unpacked/worker/transcribe-worker.mjs"
+
       - name: Upload artifacts
         uses: actions/upload-artifact@v5
         with:
@@ -134,7 +140,10 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y cmake gcc g++ libvulkan-dev glslc spirv-headers
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
+
+      - name: Verify transcribe.cpp runtime
+        run: node scripts/verify-transcribe-runtime.js linux-x64
 
       - name: Create directories
         run: mkdir -p bin/linux/cpu bin/linux/vulkan models
@@ -182,6 +191,9 @@ jobs:
         run: npx electron-builder --linux AppImage -p never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Smoke packaged transcribe.cpp worker
+        run: node scripts/smoke-packaged-worker.js "dist/linux-unpacked/transcriber" "dist/linux-unpacked/resources/app.asar.unpacked/worker/transcribe-worker.mjs"
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v5

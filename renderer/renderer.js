@@ -93,6 +93,9 @@ function onModelChange() {
   const m = models.find((m) => m.id === modelSelect.value);
   if (!m) return;
   btnDownload.hidden = m.downloaded;
+  antiCorruptionToggle.disabled = m.repetitionControl === false;
+  antiCorruptionToggle.title = antiCorruptionToggle.disabled ? 'Unavailable for this model' : '';
+  refreshSpeakerLabelControls();
   const s = queue.getSummary();
   const items = queue.getSnapshot();
   btnTranscribe.disabled = !m.downloaded || items.length === 0 || s.pending === 0;
@@ -338,8 +341,8 @@ btnTranscribe.addEventListener('click', async () => {
     const run = await queue.processAll(async (item) => {
       setStatus('Transcribing ' + item.fileName + '...', 'progress');
       const options = window.jobOptions.buildJobOptions({
-        antiCorruption: antiCorruptionToggle.checked,
-        diarizationOn: diarizeToggle.checked,
+        antiCorruption: !antiCorruptionToggle.disabled && antiCorruptionToggle.checked,
+        diarizationOn: !diarizeToggle.disabled && diarizeToggle.checked,
         numSpeakers: numSpeakersSelect.value,
       });
       return window.api.transcribeResult(item.filePath, modelSelect.value, options);
@@ -633,9 +636,12 @@ async function checkPythonSetup() {
 /** Enable the switch and show the download step from both setup checks. */
 function refreshSpeakerLabelControls() {
   const state = window.jobOptions.speakerLabelState({ diarizationStatus: diarizeStatus, alignmentStatus });
-  diarizeToggle.disabled = !state.ready;
+  const model = models.find((m) => m.id === modelSelect.value);
+  const supportsSpeakerLabels = model?.pyannoteValidated !== false;
+  diarizeToggle.disabled = !state.ready || !supportsSpeakerLabels;
+  diarizeToggle.title = supportsSpeakerLabels ? '' : 'Unavailable for this model';
   if (!state.ready) diarizeToggle.checked = false;
-  diarizeOptions.hidden = !(state.ready && diarizeToggle.checked);
+  diarizeOptions.hidden = diarizeToggle.disabled || !diarizeToggle.checked;
   diarizeSetupBlock.hidden = !state.canDownload;
   // The token is only needed to download the speaker model, so it only shows then.
   hfTokenRow.hidden = !state.needsToken;

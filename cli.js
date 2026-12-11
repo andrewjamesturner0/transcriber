@@ -7,10 +7,8 @@
 /**
  * Command-line interface for Transcriber.
  *
- * Runs the same FFmpeg -> whisper-cli -> (optional pyannote) pipeline as the
- * Electron GUI, without launching any window subsystem. Reuses the lib/
- * factories unchanged. Never requires('electron'); never reads or writes the
- * GUI's settings.json.
+ * Uses the same local transcription pipeline as the desktop app.
+ * The CLI runs without Electron or the desktop app's settings file.
  *
  * Subcommands:
  *   transcribe <file>     run the full pipeline on one input file
@@ -29,10 +27,11 @@ const paths = require('./lib/paths');
 paths.initPaths({ isPackaged: false, resourcesPath: __dirname });
 
 const { createModelStore } = require('./lib/model-store');
+const { validateJobOptions } = require('./lib/models');
 const { createModelDownloader } = require('./lib/model-download');
 const modelStore = createModelStore({
   bundledDir: paths.getResourcePath('models'),
-  writableDir: paths.getResourcePath('models'),
+  writableDir: process.env.TRANSCRIBER_MODEL_DIR || paths.getResourcePath('models'),
   install: createModelDownloader(),
 });
 const Capabilities = require('./lib/capabilities');
@@ -61,7 +60,11 @@ Run the full transcription pipeline on one audio or video file.
 Options:
   --model <id>            model id (default: tiny.en); see "list-models"
   --backend auto|cpu|vulkan
-                          whisper backend (default: auto)
+                          local inference backend (default: auto)
+  --job-mode transcribe|translate
+                          transcribe or translate (default: transcribe)
+  --source-language <id>  source language or auto (model dependent)
+  --target-language <id>  target language for translation
   --format txt|json       output format (default: txt)
   --output <path>         write output to file instead of stdout
   --diarize               label speakers: pyannote diarization plus word
@@ -85,8 +88,9 @@ Options:
 
 const DOWNLOAD_HELP = `Usage: node cli.js download-model <id> [options]
 
-Fetch a whisper model from Hugging Face into models/. If the model is already
-on disk this is a no-op.
+Fetch a model from Hugging Face into models/ or TRANSCRIBER_MODEL_DIR.
+Gated models use the HF_TOKEN environment variable.
+If the model is already on disk this is a no-op.
 
 Options:
   --quiet     suppress progress output on stderr
@@ -179,6 +183,9 @@ function parseCommand(argv, spec, help) {
 const TRANSCRIBE_SPEC = {
   '--model': { takesValue: true },
   '--backend': { takesValue: true },
+  '--job-mode': { takesValue: true },
+  '--source-language': { takesValue: true },
+  '--target-language': { takesValue: true },
   '--format': { takesValue: true },
   '--output': { takesValue: true },
   '--diarize': { takesValue: false },
@@ -266,9 +273,25 @@ async function cmdTranscribe(argv) {
     }
   }
 
-  // Validate model id early so unknown ids fail before any subprocess
+  const options = {
+    diarization: diarize,
+    antiCorruption: !!flags['--anti-corruption'],
+    numSpeakers,
+    alignment,
+    dtw,
+    outputJson: format === 'json',
+    jobMode: flags['--job-mode'],
+    sourceLanguage: flags['--source-language'],
+    targetLanguage: flags['--target-language'],
+  };
+
   try {
-    modelStore.getModel(modelId);
+    const model = modelStore.getModel(modelId);
+    if (!model.runtimeAvailable) throw new Error(`${model.displayName} is deferred in this release of Transcriber.`);
+    if (model.engine === 'transcribe.cpp' || options.jobMode || options.sourceLanguage || options.targetLanguage) {
+      const { errors } = validateJobOptions(modelId, options);
+      if (errors.length) throw new Error(errors[0].message);
+    }
   } catch (err) {
     die(`transcribe: ${err.message}`);
   }
@@ -290,6 +313,7 @@ async function cmdTranscribe(argv) {
   };
   process.on('SIGINT', onInterrupt);
 
+  let runner;
   try {
     capabilities.setBackendPreference(backendArg);
 
@@ -326,7 +350,7 @@ async function cmdTranscribe(argv) {
       }
     }
 
-    const runner = createTranscriptionRunner({
+    runner = createTranscriptionRunner({
       capabilities,
       modelStore,
       paths,
@@ -339,14 +363,7 @@ async function cmdTranscribe(argv) {
     const result = await runner.runTranscription({
       filePath,
       modelId,
-      options: {
-        diarization: diarize,
-        antiCorruption: !!flags['--anti-corruption'],
-        numSpeakers,
-        alignment,
-        dtw,
-        outputJson: format === 'json',
-      },
+      options,
       signal: abortController.signal,
       onProgress: stderrLine,
       onDiarizeProgress: (data) => {
@@ -381,7 +398,7 @@ async function cmdTranscribe(argv) {
     process.stderr.write((err.message.startsWith('transcribe:') ? err.message : 'transcribe failed: ' + err.message) + '\n');
     process.exitCode = 1;
   } finally {
-    try { await capabilities.dispose(); }
+    try { await Promise.all([capabilities.dispose(), runner?.shutdown()]); }
     finally { process.removeListener('SIGINT', onInterrupt); }
   }
 }
@@ -415,7 +432,7 @@ async function cmdDownloadModel(argv) {
 
   let lastPercent = -1;
   try {
-    await modelStore.downloadModel(id, { signal: abort.signal, onProgress: (data) => {
+    await modelStore.downloadModel(id, { hfToken: process.env.HF_TOKEN, signal: abort.signal, onProgress: (data) => {
       if (quiet) return;
       if (data.percent !== lastPercent) {
         lastPercent = data.percent;
@@ -450,8 +467,11 @@ function cmdListModels(argv) {
     return;
   }
 
-  const headers = ['ID', 'Label', 'Size', 'Downloaded'];
-  const rows = all.map((m) => [m.id, m.label, m.size, m.downloaded ? 'yes' : 'no']);
+  const headers = ['ID', 'Label', 'Size', 'Downloaded', 'Engine', 'Status'];
+  const rows = all.map((m) => [
+    m.id, m.label, m.size, m.downloaded ? 'yes' : 'no', m.engine,
+    m.runtimeAvailable ? m.status || 'recommended' : 'deferred',
+  ]);
   const widths = headers.map((h, i) => Math.max(h.length, ...rows.map((r) => r[i].length)));
   const fmt = (cols) => cols.map((c, i) => c.padEnd(widths[i])).join('  ');
   process.stdout.write(fmt(headers) + '\n');

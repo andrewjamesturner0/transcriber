@@ -2,9 +2,9 @@
 
 [![GPLv3 License](https://img.shields.io/badge/licence-GPLv3-blue.svg)](LICENSE)
 
-Local audio and video transcription powered by OpenAI's Whisper. All processing on-device.
+Local audio and video transcription with Whisper, Cohere, Parakeet and other models.
 
-Transcriber is a desktop application that transcribes audio and video files using the Whisper speech recognition model. All processing happens locally. No audio is sent anywhere. Basic transcription needs no account; optional speaker model setup needs a Hugging Face account.
+Transcriber is a desktop application for transcribing audio and video files. All processing happens locally. No audio is sent anywhere. Basic transcription needs no account; optional speaker model setup needs a Hugging Face account.
 
 **Download:** [Windows & Linux; GitHub Releases](https://github.com/andrewjamesturner0/transcriber/releases)
 
@@ -15,6 +15,7 @@ Transcriber is a desktop application that transcribes audio and video files usin
 - Local processing. Your audio and transcript stay on your computer. Model downloads and update checks use the network; transcription runs offline with telemetry disabled.
 - Speaker diarisation, with built-in speaker change detection and optional advanced speaker labels via [pyannote.audio](#speaker-labels-advanced)
 - 13 Whisper models, from Tiny (fastest) to Large-v3 (most accurate), including turbo and quantized variants. English-optimised models available.
+- More local models through transcribe.cpp, including Cohere Transcribe 2, Cohere Transcribe 2 Nano, Parakeet and Moonshine.
 - GPU acceleration via Vulkan, with automatic detection and CPU fallback
 - Audio and video input: 9 audio formats (MP3, WAV, FLAC, OGG, M4A, AAC, WMA, WebM, DSS) and 7 video formats (MP4, MOV, AVI, MKV, WMV, FLV, 3GP). DSS is the Olympus/Philips dictation format (Standard Play only; DSS Pro/DSS2 not supported).
 - Batch processing. Queue multiple files and transcribe them sequentially. Completed results and errors stay in the queue until removed; cancelling leaves unstarted files pending.
@@ -38,14 +39,14 @@ Note: The packages are not signed, so will throw some warnings when installing.
 ```
 Your audio/video file
     -> FFmpeg converts to WAV (locally)
-    -> whisper.cpp transcribes the audio (locally)
+    -> whisper.cpp or transcribe.cpp transcribes the audio (locally)
     -> (Optional) Label speakers: match each word to the audio, then work out
        who spoke when with pyannote.audio (locally). TinyDiarize models
        instead mark speaker changes during transcription.
     -> Your transcript, ready to use
 ```
 
-Transcriber wraps [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and [FFmpeg](https://ffmpeg.org) in an Electron app. The main process spawns these as child processes; no native bindings or compilation required. The GUI stores downloaded Whisper models in its writable user data folder and can also use bundled models. The CLI uses the repository's `models/` folder. After setup, transcription works offline. For details on FFmpeg bundling and licensing, see [docs/ffmpeg.md](docs/ffmpeg.md).
+FFmpeg converts media to audio, then the app runs whisper.cpp or a separate transcribe.cpp worker, depending on the model you select. The desktop app stores downloads in its writable user data folder and can also use the bundled model. The CLI defaults to the repository's `models/` folder. After setup, transcription works offline. [CLI model options](docs/cli.md#transcribe) [FFmpeg bundling and licensing](docs/ffmpeg.md)
 
 ## Speaker labels (advanced)
 

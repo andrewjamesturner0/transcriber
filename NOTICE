@@ -131,3 +131,49 @@ NumPy (optional, user-installed)
 Copyright (c) 2005-2026 NumPy Developers
 Licensed under the BSD 3-Clause License
 https://github.com/numpy/numpy
+
+---
+
+transcribe.cpp and transcribe-cpp
+Copyright (c) the transcribe.cpp authors
+Licensed under the MIT License
+Pinned binding/native release: 0.6.0
+https://github.com/handy-computer/transcribe.cpp
+
+---
+
+Koffi
+Copyright (c) Niels Martignene and contributors
+Licensed under the MIT License
+https://github.com/Koromix/koffi
+
+---
+
+The following optional model files are downloaded separately. Their
+attribution and terms are:
+- parakeet-tdt-0.6b-v3: NVIDIA Parakeet TDT 0.6B v3, CC BY 4.0,
+  https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+  Handy GGUF conversion: https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf
+- cohere-transcribe-2.0: Cohere Labs Cohere Transcribe 2, Apache-2.0,
+  https://huggingface.co/CohereLabs/cohere-transcribe-2.0
+  Handy GGUF conversion: https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf
+- cohere-transcribe-2.0-nano: Cohere Labs Cohere Transcribe 2 Nano, Apache-2.0,
+  https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+  Handy GGUF conversion: https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf
+- cohere-transcribe-03-2026: Cohere Labs Cohere Transcribe 2B, Apache-2.0,
+  https://huggingface.co/CohereLabs/cohere-transcribe-03-2026
+  Handy GGUF conversion: https://huggingface.co/handy-computer/cohere-transcribe-03-2026-gguf
+- parakeet-tdt-ctc-110m: NVIDIA Parakeet TDT-CTC 110M, CC BY 4.0,
+  https://huggingface.co/nvidia/parakeet-tdt_ctc-110m
+- moonshine-tiny: Useful Sensors Moonshine Tiny, MIT,
+  https://huggingface.co/UsefulSensors/moonshine
+- nemotron-3.5-0.6b: NVIDIA Nemotron 3.5 ASR Streaming 0.6B,
+  OpenMDW-1.1, https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
+- qwen3-asr-0.6b: Alibaba Qwen3-ASR 0.6B, Apache-2.0,
+  https://huggingface.co/Qwen/Qwen3-ASR-0.6B
+- canary-180m-flash: NVIDIA Canary 180M Flash, CC BY 4.0,
+  https://huggingface.co/nvidia/canary-180m-flash
+- medasr: Google Health AI MedASR, Health AI Developer Foundations terms,
+  https://developers.google.com/health-ai-developer-foundations/terms
+- moss-transcribe-diarize: OpenMOSS MOSS Transcribe-Diarize, Apache-2.0,
+  https://huggingface.co/OpenMOSS-Team/MOSS-Transcribe-Diarize
