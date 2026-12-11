@@ -40,9 +40,8 @@ Note: The packages are not signed, so will throw some warnings when installing.
 Your audio/video file
     -> FFmpeg converts to WAV (locally)
     -> whisper.cpp or transcribe.cpp transcribes the audio (locally)
-    -> (Optional) Label speakers: match each word to the audio, then work out
-       who spoke when with pyannote.audio (locally). TinyDiarize models
-       instead mark speaker changes during transcription.
+    -> (Optional) Combine word timings and pyannote speaker turns.
+       TinyDiarize marks speaker changes during transcription.
     -> Your transcript, ready to use
 ```
 
@@ -50,14 +49,14 @@ FFmpeg converts media to audio, then the app runs whisper.cpp or a separate tran
 
 ## Speaker labels (advanced)
 
-Turn on **Label speakers** in Settings to mark who said each line. It runs on
-your computer and does two things in every labelled job: a word alignment
-model matches each recognised word to the audio, then
-[pyannote.audio](https://github.com/pyannote/pyannote-audio) with the
-Community-1 model works out who spoke when. There is one switch and no
-partial mode. It does not change the words, identify people by name or
-separate voices that overlap, and it is not perfect: on the one recording
-measured so far, 1.4% of words still went to the wrong speaker.
+Turn on **Label speakers** in Settings to mark who said each line. Pyannote's
+Community-1 model finds who spoke when. Whisper jobs run a separate word
+alignment model first. Supported transcribe.cpp models use their own word
+timestamps and need only the speaker model. All processing runs locally.
+The app uses generic speaker labels and keeps the words from the transcript.
+In one Whisper evaluation, 1.4% of words went to the wrong speaker after
+alignment.
+[pyannote.audio](https://github.com/pyannote/pyannote-audio)
 
 It needs software and models that the app does not bundle:
 
@@ -66,7 +65,7 @@ It needs software and models that the app does not bundle:
 | Python 3.10 to 3.13 | PSF License | python.org |
 | pyannote.audio 4.0.7, PyTorch 2.8.0, torchaudio 2.8.0, torchcodec 0.7.0, huggingface-hub 0.36.2, Transformers 4.57.6 | MIT, BSD-3-Clause, BSD-2-Clause, BSD-3-Clause, Apache-2.0, Apache-2.0 | `pip install -r lib/requirements.txt` (about 7 GB with CUDA) |
 | Community-1 speaker model (33 MB) | CC BY 4.0 | Download once; needs a Hugging Face account that has accepted the model's access conditions, and a Read token |
-| English word alignment model (361 MB) | MIT | Download once; no account |
+| English word alignment model (361 MB) | MIT | Download once for Whisper speaker labelling |
 
 Setup in short:
 
@@ -76,15 +75,14 @@ Setup in short:
    and create a [Hugging Face Read token](https://huggingface.co/settings/tokens).
 3. In Settings > Speaker Labels, paste the token and click **Download speaker
    models**. The token is used for this download only and is not saved.
-4. When both models show as ready, turn on **Label speakers**. Jobs then run
-   offline and need no token.
+4. When setup is ready for the selected model, turn on **Label speakers**.
+   Jobs then run offline and need no token.
 
-A CUDA GPU is strongly recommended; on a CPU labelling is slow. Other
-languages need their own alignment model, and the French, German, Spanish
-and Italian ones are for non-commercial use only. The
-[setup guide](docs/diarization-setup.md) lists every component and licence,
-and covers other languages and troubleshooting. On the CLI, `--diarize` runs
-the same two steps.
+A CUDA GPU is strongly recommended because speaker labelling is slow on a
+CPU. Whisper alignment models depend on the recording language. The French,
+German, Spanish and Italian alignment models are for non-commercial use only.
+The CLI uses the same pipeline when you pass `--diarize`.
+[Setup guide](docs/diarization-setup.md)
 
 ## For researchers
 

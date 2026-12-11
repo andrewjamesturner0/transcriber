@@ -435,6 +435,47 @@ const READY_YES_SPEAKERS = [
   { start: 2, end: 3, speaker: 'A' },
 ];
 
+test('native diarisation uses model word timing without Whisper or forced alignment', async () => {
+  const fakeWorker = path.join(__dirname, 'fixtures', 'fake-transcribe-worker.js');
+  const calls = [];
+  const text = 'Ready? Yes. Continue.';
+  const words = [
+    { text: 'Ready?', t0Ms: 0, t1Ms: 800 },
+    { text: 'Yes.', t0Ms: 1000, t1Ms: 1500 },
+    { text: 'Continue.', t0Ms: 2000, t1Ms: 2800 },
+  ];
+  const spawnPipeline = pipelineSpawn({ diarizeOutput: READY_YES_SPEAKERS, calls });
+  const runner = makeRunner({
+    capabilities: {
+      getActiveBackend: () => { throw new Error('Whisper backend should not be consulted'); },
+      getBackendPreference: () => 'cpu',
+      getPythonSpawn: async () => ({ command: 'python3', args: [] }),
+    },
+    paths: { getTranscribeWorkerLaunch: () => ({
+      command: process.execPath, args: [fakeWorker],
+      env: { ...process.env, FAKE_TRANSCRIBE_RESULT: JSON.stringify({ text, words }) },
+    }) },
+    spawn: (cmd, args, opts) => cmd === process.execPath
+      ? spawnChild(cmd, args, opts)
+      : spawnPipeline(cmd, args, opts),
+  });
+  try {
+    const result = await runner.runTranscription({
+      filePath: '/fake/panel.wav', modelId: 'cohere-transcribe-2.0-nano',
+      options: { diarization: true, numSpeakers: 2, outputJson: true },
+      onProgress: () => {}, onDiarizeProgress: () => {},
+    });
+    assert(calls.length === 2, JSON.stringify(calls));
+    assert(calls[0].cmd.endsWith('ffmpeg') && calls[1].args[0].endsWith('diarize.py'));
+    assert(calls[1].args[calls[1].args.indexOf('--num-speakers') + 1] === '2');
+    assert(result.transcript.kind === 'speaker-labelled' && result.text.includes('[Speaker 2] Yes.'), result.text);
+    assert(result.json.text === text && result.json.merged === result.text);
+    assert(result.json.speakerAttribution.words.every(({ timingSource }) => timingSource === 'model'));
+  } finally {
+    await runner.shutdown();
+  }
+});
+
 test('diarised job returns merged text and additive JSON evidence', async () => {
   const runner = makeRunner({
     spawn: pipelineSpawn({ whisperJson: READY_YES_JSON, diarizeOutput: READY_YES_SPEAKERS }),

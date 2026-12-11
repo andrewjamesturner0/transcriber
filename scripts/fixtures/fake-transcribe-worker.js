@@ -57,7 +57,8 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
       };
       return;
     }
-    return send({ id: frame.id, ok: true, result: { text: 'ok', backend, modelPath, loadCount, transcribeBackends } });
+    const result = process.env.FAKE_TRANSCRIBE_RESULT ? JSON.parse(process.env.FAKE_TRANSCRIBE_RESULT) : { text: 'ok' };
+    return send({ id: frame.id, ok: true, result: { ...result, backend, modelPath, loadCount, transcribeBackends } });
   }
   if (frame.op === 'cancel') {
     const cancelled = !!active && (!frame.jobId || frame.jobId === active.jobId);

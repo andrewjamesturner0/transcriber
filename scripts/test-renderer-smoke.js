@@ -307,6 +307,26 @@ const asyncTests = [
       assert(el('diarize-setup-block').hidden === true, 'no download button: packages come first');
     }
   }],
+  ['a native-timed model can label speakers with only the speaker model ready', async () => {
+    const { el, fire } = await loadRenderer({
+      getModels: () => Promise.resolve([
+        { id: 'cohere-transcribe-2.0-nano', speakerLabelTiming: 'model', downloaded: true },
+        { id: 'tiny.en', speakerLabelTiming: 'whisper', downloaded: true },
+        { id: 'moonshine-tiny', speakerLabelTiming: null, downloaded: true },
+      ]),
+      checkPythonSetup: () => Promise.resolve(READY_PY),
+      checkAlignment: () => Promise.resolve({ alignmentStatus: 'model-not-prepared' }),
+    });
+    const modelSelect = el('model-select');
+    for (const [id, disabled, setupHidden] of [
+      ['cohere-transcribe-2.0-nano', false, true], ['tiny.en', true, false], ['moonshine-tiny', true, false],
+    ]) {
+      modelSelect.value = id;
+      fire('model-select', 'change');
+      assert(el('diarize-toggle').disabled === disabled, id);
+      assert(el('diarize-setup-block').hidden === setupHidden, id);
+    }
+  }],
   ['download button prepares both models in one call and re-checks', async () => {
     const calls = [];
     let status = 'model-not-prepared';

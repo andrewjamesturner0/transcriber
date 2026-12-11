@@ -340,7 +340,9 @@ btnTranscribe.addEventListener('click', async () => {
   try {
     const run = await queue.processAll(async (item) => {
       setStatus('Transcribing ' + item.fileName + '...', 'progress');
+      const model = models.find((m) => m.id === modelSelect.value);
       const options = window.jobOptions.buildJobOptions({
+        requiresAlignment: model?.speakerLabelTiming !== 'model',
         antiCorruption: !antiCorruptionToggle.disabled && antiCorruptionToggle.checked,
         diarizationOn: !diarizeToggle.disabled && diarizeToggle.checked,
         numSpeakers: numSpeakersSelect.value,
@@ -578,10 +580,8 @@ document.getElementById('btn-sponsor').addEventListener('click', (e) => {
 
 // --- Speaker labelling setup ---
 //
-// One switch, no partial mode: a labelled job always runs pyannote and word
-// alignment, so the switch needs both models. One button downloads whichever
-// is missing; the Hugging Face token is only asked for when the speaker
-// model is the missing one.
+// The selected model determines whether setup also needs word alignment.
+// A Hugging Face token is only needed for the speaker model download.
 
 async function checkPythonSetup() {
   btnCheckPython.classList.add('checking');
@@ -633,11 +633,13 @@ async function checkPythonSetup() {
   refreshSpeakerLabelControls();
 }
 
-/** Enable the switch and show the download step from both setup checks. */
+/** Enable speaker labelling when the selected model's setup is ready. */
 function refreshSpeakerLabelControls() {
-  const state = window.jobOptions.speakerLabelState({ diarizationStatus: diarizeStatus, alignmentStatus });
   const model = models.find((m) => m.id === modelSelect.value);
-  const supportsSpeakerLabels = model?.pyannoteValidated !== false;
+  const requiresAlignment = model?.speakerLabelTiming !== 'model';
+  const state = window.jobOptions.speakerLabelState({ diarizationStatus: diarizeStatus, alignmentStatus, requiresAlignment });
+  const supportsSpeakerLabels = model?.speakerLabelTiming !== null;
+  alignmentStatusRow.hidden = !requiresAlignment || !['ready', 'model-not-prepared'].includes(diarizeStatus);
   diarizeToggle.disabled = !state.ready || !supportsSpeakerLabels;
   diarizeToggle.title = supportsSpeakerLabels ? '' : 'Unavailable for this model';
   if (!state.ready) diarizeToggle.checked = false;
@@ -672,7 +674,9 @@ function alignmentStatusMessage(status) {
 }
 
 btnPrepareDiarization.addEventListener('click', async () => {
-  const { needsToken } = window.jobOptions.speakerLabelState({ diarizationStatus: diarizeStatus, alignmentStatus });
+  const model = models.find((m) => m.id === modelSelect.value);
+  const requiresAlignment = model?.speakerLabelTiming !== 'model';
+  const { needsToken } = window.jobOptions.speakerLabelState({ diarizationStatus: diarizeStatus, alignmentStatus, requiresAlignment });
   const token = hfTokenInput.value.trim();
   if (needsToken && !token) {
     diarizeStatusText.textContent = 'Enter a Hugging Face token first';
@@ -682,8 +686,7 @@ btnPrepareDiarization.addEventListener('click', async () => {
   btnPrepareDiarization.classList.add('checking');
   setStatus('Downloading speaker models...', 'progress');
   try {
-    // --alignment prepares the speaker model too, unless it is already there.
-    await window.api.prepareDiarization(token || undefined, { alignment: true });
+    await window.api.prepareDiarization(token || undefined, { alignment: requiresAlignment });
     hfTokenInput.value = '';
     // Replace the last progress line, which still shows a spinner.
     setStatus('Speaker models ready', 'success');

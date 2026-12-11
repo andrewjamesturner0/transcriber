@@ -11,7 +11,7 @@
  */
 
 const {
-  normaliseWhisperWords, groupTokens, wordPointMs,
+  normaliseWhisperWords, normaliseModelWords, groupTokens, wordPointMs,
   alignmentLanguage, buildAlignmentInput, applyForcedAlignment,
 } = require('../lib/transcript-timing');
 
@@ -53,6 +53,27 @@ function seg(from, to, tokens) {
 function words(...segments) {
   return normaliseWhisperWords({ transcription: segments }).words;
 }
+
+test('model word times keep original spacing and report missing times', () => {
+  const { words } = normaliseModelWords({
+    text: 'A,B.  C.',
+    words: [{ text: 'A,', startMs: 0, endMs: 10 }, { text: 'B.', startMs: -1 }, { text: 'C.', startMs: 35 }],
+  });
+  eq(words.map(({ text, separatorBefore, startMs, timingSource }) => [text, separatorBefore, startMs, timingSource]), [
+    ['A,', '', 0, 'model'], ['B.', '', null, 'none'], ['C.', '  ', 35, 'model'],
+  ]);
+});
+
+test('model word times reject missing text rather than dropping it from speaker blocks', () => {
+  for (const input of [
+    { text: 'Hello.', words: [{ text: 'Hello', startMs: 0 }] },
+    { text: 'Hello.', words: [{ text: 'Hello.' }] },
+  ]) {
+    let error;
+    try { normaliseModelWords(input); } catch (caught) { error = caught; }
+    assert(error && /no usable word timings|do not cover the transcript/.test(error.message));
+  }
+});
 
 // --- Grouping ---
 

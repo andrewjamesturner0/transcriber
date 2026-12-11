@@ -45,7 +45,7 @@ Run the full pipeline on one input audio or video file.
 | `--target-language <id>` | none | Target language for translation. |
 | `--format txt\|json` | `txt` | Output format. Whisper JSON includes speaker labels when requested and available. transcribe.cpp JSON includes the model, engine, backend and any timings returned by the model. |
 | `--output <path>` | stdout | Write output to a file instead of stdout. |
-| `--diarize` | off | Label speakers: word alignment, then Community-1 speaker diarisation, as in the app. Requires Python 3.10 to 3.13, the pinned packages and the prepared local models (see [the setup guide](diarization-setup.md)). Inference needs no token. |
+| `--diarize` | off | Label speakers with Community-1. Whisper uses word alignment by default; supported transcribe.cpp models use native word timestamps. Requires Python 3.10 to 3.13, the pinned packages and the prepared local models (see [the setup guide](diarization-setup.md)). Inference needs no token. |
 | `--alignment forced\|whisper` | `forced` with `--diarize` | Evaluation only. Word timing for speaker assignment: `forced` matches the existing words to the audio; `whisper` skips alignment and uses Whisper's own word timing. Requires `--diarize`. |
 | `--dtw` | off | Evaluation only. Opt in to experimental DTW timing. Needs `--diarize` and `--alignment whisper`; disables flash attention and can change recognised text. |
 | `--anti-corruption` | off | Enable anti-corruption sampling flags (helps with repeating-line hallucinations). |
@@ -65,7 +65,7 @@ Capability detection is lazy:
 
 - `--backend cpu` skips the Whisper GPU probe. For transcribe.cpp models, `auto` and `vulkan` try Vulkan in the worker and fall back to CPU when Vulkan is unavailable.
 - The Python/pyannote probe runs only when `--diarize` is set.
-- Alignment readiness is checked whenever alignment is on (the `--diarize` default). For English-only Whisper models a missing English alignment model stops the run. For multilingual models only the packages are checked first, because the language is known only after Whisper runs; if that language's alignment model is missing, the job reports it and uses Whisper timing.
+- Alignment readiness is checked for Whisper jobs when alignment is on (the Whisper `--diarize` default). For English-only Whisper models a missing English alignment model stops the run. For multilingual models only the packages are checked first, because the language is known only after Whisper runs; if that language's alignment model is missing, the job reports it and uses Whisper timing.
 - The DTW probe runs on the diarisation path and checks each executable for both `--dtw` and `--no-flash-attn`. Ordinary timing keeps flash attention by default. Only explicit `--dtw` enables DTW; it cannot be combined with forced alignment.
 
 Pressing Ctrl+C cancels capability checks or the in-flight pipeline, waits for child-process cleanup, removes the job's temporary WAV/JSON directory and exits 130. On POSIX systems cancellation targets the process group, with a five-second grace period and two seconds for forced termination; Windows uses `taskkill /T /F`. A second Ctrl+C is ignored. Native Windows process-tree checks still need to pass in Windows CI.
@@ -121,33 +121,41 @@ JSON output with timestamps, no diarisation, written to a file:
 node cli.js transcribe lecture.m4a --model medium.en --format json --output lecture.json
 ```
 
-To label speakers, download both models once (see
-[the setup guide](diarization-setup.md)), then transcribe offline:
+To label speakers with Whisper, download the speaker and alignment models
+once, then transcribe offline. [Setup guide](diarization-setup.md)
 
 ```bash
 HF_TOKEN=hf_xxx python scripts/setup-diarization.py --alignment
 node cli.js transcribe panel.wav --diarize --num-speakers 4 --model medium.en > panel.txt
 ```
 
-`--diarize` always runs word alignment and then pyannote, as the app does,
-and stops before transcribing if the speaker model or the alignment packages
-are not ready (see the readiness rules below). For evaluation only,
-`--alignment whisper` skips alignment and assigns speakers with Whisper's own
-word timing:
+`--diarize` checks speaker model readiness before transcription. Whisper jobs
+also check word alignment by default. For evaluation, `--alignment whisper`
+uses Whisper's own word timing:
 
 ```bash
 node cli.js transcribe panel.wav --model small.en --diarize --alignment whisper --format json --output panel-whisper-timing.json
 ```
 
-If diarisation succeeds, JSON keeps `whisper`, `diarize` (regular timeline)
+Models with native word timing need only the speaker model:
+
+```bash
+HF_TOKEN=hf_xxx python scripts/setup-diarization.py
+node cli.js transcribe panel.wav --model cohere-transcribe-2.0-nano --diarize --num-speakers 4 --format json
+```
+
+For Whisper, labelled JSON keeps `whisper`, `diarize` (regular timeline)
 and `merged`, and adds `diarizeExclusive`, `diarizeInfo` and
 `speakerAttribution`. The latter records word timing sources, speaker
 assignment evidence, DTW status and requested/actual alignment status.
-See [the pipeline guide](diarization.md#output).
+For transcribe.cpp, JSON keeps the original text and timestamps and adds
+`merged`, the diarisation timelines, `diarizeInfo` and `speakerAttribution`.
+[Pipeline output](diarization.md#output)
 
 If alignment fails during inference, the job reports the failure and keeps
 Whisper timing. If diarisation fails during inference, it returns plain text;
-JSON callers receive `{ "text": "..." }` with no speaker fields. Missing
+Whisper JSON falls back to a single `text` field. transcribe.cpp JSON keeps
+its transcript and adds a warning. Missing
 prerequisites detected before transcription produce a non-zero exit instead.
 Neither alignment nor diarisation downloads missing models during a job.
 

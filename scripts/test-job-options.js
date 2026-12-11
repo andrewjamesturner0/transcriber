@@ -55,6 +55,15 @@ test('labelled jobs always use word alignment, with the speaker count when given
     { antiCorruption: false, diarization: true, alignment: 'forced', numSpeakers: 4 });
 });
 
+test('native word timing uses only the speaker model and keeps the speaker count', () => {
+  eq(speakerLabelState({ diarizationStatus: 'ready', alignmentStatus: 'alignment-missing', requiresAlignment: false }),
+    { ready: true, canDownload: false, needsToken: false });
+  eq(speakerLabelState({ diarizationStatus: 'model-not-prepared', alignmentStatus: 'alignment-missing', requiresAlignment: false }),
+    { ready: false, canDownload: true, needsToken: true });
+  eq(buildJobOptions({ antiCorruption: false, diarizationOn: true, numSpeakers: '2', requiresAlignment: false }),
+    { antiCorruption: false, diarization: true, numSpeakers: 2 });
+});
+
 test('no token is ever part of the job options', () => {
   const o = buildJobOptions({ antiCorruption: false, diarizationOn: true, numSpeakers: 'auto' });
   eq(Object.keys(o).includes('hfToken'), false);

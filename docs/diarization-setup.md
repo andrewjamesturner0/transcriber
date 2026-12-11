@@ -2,8 +2,9 @@
 
 Speaker labelling marks who said each line of a transcript. It is optional,
 runs entirely on your computer, and is switched on with one setting:
-**Label speakers**. There is no partial mode. Every labelled job runs both
-parts below, so both must be set up before the switch can be turned on.
+**Label speakers**. Whisper uses both steps below. Supported transcribe.cpp
+models use the timestamps from transcription and only need the speaker
+diarisation step.
 
 1. Word alignment: a wav2vec 2.0 model matches each word of Whisper's
    transcript to the audio, so each word gets a more accurate time and is
@@ -20,7 +21,7 @@ measured so far, alignment halved the words given to the wrong speaker, from
 ## What you need
 
 You install the Python software yourself; the app does not bundle it. You
-then download two models once, from inside the app or with one command. The
+then download the models needed for the selected transcription model. The
 app ships only its own code, which includes alignment code adapted from
 WhisperX and TorchAudio.
 
@@ -125,12 +126,12 @@ downloads and jobs.
    [hf.co/pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1).
 2. Create a **Read** token at [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens).
 
-### 3. Download both models
+### 3. Download the models for speaker labelling
 
-In the app: open Settings, paste the token under **Speaker Labels**, and
-click **Download speaker models**. This downloads whichever of the two
-models is missing. If only the alignment model is missing, no token is asked
-for.
+Select the transcription model in the app, open Settings, paste the token
+under **Speaker Labels**, and click **Download speaker models**. The app
+downloads Community-1 and, for Whisper, the English alignment model if
+needed. Once Community-1 is ready, alignment downloads need no token.
 
 Or from a terminal:
 
@@ -138,15 +139,18 @@ Or from a terminal:
 HF_TOKEN=hf_... python scripts/setup-diarization.py --alignment
 ```
 
+For transcribe.cpp models with word timing, omit `--alignment` to download
+only Community-1.
+
 After downloading, each model is checked in a fresh offline process. Check
 readiness at any time with
 `python scripts/setup-diarization.py --check --alignment`.
 
 ### 4. Turn on Label speakers
 
-When Settings shows both the speaker model and the word alignment model as
-ready, turn on **Label speakers**. Optionally set the number of speakers;
-otherwise it is detected. A CUDA GPU is strongly recommended: on a CPU,
+When Settings shows the selected model's setup is ready, turn on **Label
+speakers**. Set the number of speakers if you know it, or let pyannote
+detect it. A CUDA GPU is strongly recommended: on a CPU,
 labelling takes much longer than transcription.
 
 ## Privacy

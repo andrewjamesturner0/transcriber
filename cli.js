@@ -67,9 +67,8 @@ Options:
   --target-language <id>  target language for translation
   --format txt|json       output format (default: txt)
   --output <path>         write output to file instead of stdout
-  --diarize               label speakers: pyannote diarization plus word
-                          alignment, as in the app. Needs the setup in
-                          docs/diarization-setup.md
+  --diarize               label speakers with pyannote using the selected model's
+                          speaker labelling setup. See docs/diarization-setup.md
   --anti-corruption       enable anti-corruption sampling flags
   --hf-token <token>      ignored (kept for old scripts); the speaker model is
                           prepared once with scripts/setup-diarization.py
@@ -248,8 +247,7 @@ async function cmdTranscribe(argv) {
     die(`transcribe: --format must be txt or json (got "${format}")`);
   }
   const diarize = !!flags['--diarize'];
-  // Speaker labelling always includes word alignment, as in the app;
-  // --alignment whisper exists only to compare timing sources.
+  // Alignment overrides are for Whisper timing comparisons.
   const alignmentFlag = flags['--alignment'];
   if (alignmentFlag != null && !['whisper', 'forced'].includes(alignmentFlag)) {
     die(`transcribe: --alignment must be forced or whisper (got "${alignmentFlag}")`);
@@ -257,9 +255,8 @@ async function cmdTranscribe(argv) {
   if (alignmentFlag && !diarize) {
     die(`transcribe: --alignment ${alignmentFlag} needs --diarize`);
   }
-  const alignment = alignmentFlag || (diarize ? 'forced' : 'whisper');
   const dtw = !!flags['--dtw'];
-  if (dtw && (!diarize || alignment === 'forced')) {
+  if (dtw && (!diarize || alignmentFlag !== 'whisper')) {
     die('transcribe: --dtw needs --diarize and --alignment whisper');
   }
   const quiet = !!flags['--quiet'];
@@ -277,7 +274,6 @@ async function cmdTranscribe(argv) {
     diarization: diarize,
     antiCorruption: !!flags['--anti-corruption'],
     numSpeakers,
-    alignment,
     dtw,
     outputJson: format === 'json',
     jobMode: flags['--job-mode'],
@@ -295,6 +291,13 @@ async function cmdTranscribe(argv) {
     }
   } catch (err) {
     die(`transcribe: ${err.message}`);
+  }
+
+  if (alignmentFlag && model.engine !== 'whisper.cpp') {
+    die('transcribe: --alignment is only available for Whisper models');
+  }
+  if (model.engine === 'whisper.cpp') {
+    options.alignment = alignmentFlag || (diarize ? 'forced' : 'whisper');
   }
 
   // Build capabilities with lazy detection appropriate for the flags
@@ -323,11 +326,9 @@ async function cmdTranscribe(argv) {
       probes.push(capabilities.detectGpu());
     }
     if (diarize) {
-      // Probes the CPU binary and, if present, the Vulkan binary.
-      probes.push(capabilities.detectDtw());
+      if (model.engine === 'whisper.cpp') probes.push(capabilities.detectDtw());
       probes.push(capabilities.getPythonInfo());
     }
-    // Without diarization DTW is never consulted, so no probe is needed.
     await Promise.allSettled(probes);
     if (abortController.signal.aborted) throw new Error('Cancelled');
 
@@ -337,7 +338,7 @@ async function cmdTranscribe(argv) {
       if (pyInfo.diarizationStatus !== 'ready') {
         throw new Error(`transcribe: --diarize is not ready (${pyInfo.diarizationStatus}). ${_diarizeFix(pyInfo)}`);
       }
-      if (alignment === 'forced') {
+      if (options.alignment === 'forced') {
         // English-only models are checked fully. For other models the language
         // is only known after Whisper runs, so only the packages are checked
         // here; a missing language model falls back to Whisper timing.

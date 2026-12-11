@@ -90,6 +90,17 @@ function cohereParams(wavPath, overrides = {}) {
     assert(!('t0Ms' in result.result.words[0]) && !('t1Ms' in result.result.words[0]));
   });
 
+  await test('Parakeet v3 requests words for speaker labelling and keeps tokens for plain jobs', async () => {
+    const { runner, calls } = makeRunner();
+    const job = {
+      modelSpec: getCatalogueModel('parakeet-tdt-0.6b-v3'),
+      modelPath: '/model.gguf', wavPath: '/audio.wav', onProgress: () => {},
+    };
+    await runner.transcribe({ ...job, options: { speakerLabels: true } });
+    await runner.transcribe(job);
+    deepStrictEqual(calls.map(({ options }) => options.timestamps), ['word', 'token']);
+  });
+
   await test('Moonshine omits transcript timestamps but preserves native performance timings', async () => {
     const { runner, calls } = makeRunner(() => ({
       text: 'hello',

@@ -211,8 +211,8 @@ ipcMain.handle('get-models', async () => {
   return modelStore.listModels()
     .filter((model) => model.runtimeAvailable && model.languageSelection !== 'required'
       && (!model.gated || model.downloaded))
-    .map(({ id, label, size, downloaded, pyannoteValidated, repetitionControl }) => ({
-      id, label, size, downloaded, pyannoteValidated, repetitionControl,
+    .map(({ id, label, size, downloaded, speakerLabelTiming, repetitionControl }) => ({
+      id, label, size, downloaded, speakerLabelTiming, repetitionControl,
     }));
 });
 
