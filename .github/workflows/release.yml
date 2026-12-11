@@ -32,6 +32,7 @@ jobs:
           echo "VULKAN_SDK=$($deps.vulkanSdk)" >> $env:GITHUB_OUTPUT
           echo "MODEL_URL=$($deps.model.url)" >> $env:GITHUB_OUTPUT
           echo "FFMPEG_WIN_URL=$($deps.ffmpeg.win.url)" >> $env:GITHUB_OUTPUT
+          echo "FFMPEG_WIN_SHA256=$($deps.ffmpeg.win.sha256)" >> $env:GITHUB_OUTPUT
 
       - name: Install Vulkan SDK
         uses: jakoch/install-vulkan-sdk-action@v1
@@ -84,7 +85,10 @@ jobs:
       - name: Download FFmpeg
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri "${{ steps.deps.outputs.FFMPEG_WIN_URL }}" -OutFile ffmpeg.zip
+          Invoke-WebRequest -Uri "${{ steps.deps.outputs.FFMPEG_WIN_URL }}" -OutFile ffmpeg.zip -MaximumRetryCount 3 -RetryIntervalSec 5
+          if ((Get-FileHash ffmpeg.zip -Algorithm SHA256).Hash -ne "${{ steps.deps.outputs.FFMPEG_WIN_SHA256 }}") {
+            throw "Windows FFmpeg download failed SHA-256 verification."
+          }
           Expand-Archive -Path ffmpeg.zip -DestinationPath ffmpeg-temp -Force
           $ffmpegExe = Get-ChildItem -Path ffmpeg-temp -Recurse -Filter "ffmpeg.exe" | Select-Object -First 1
           Copy-Item $ffmpegExe.FullName bin\win\
