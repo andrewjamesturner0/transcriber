@@ -226,9 +226,11 @@ ipcMain.handle('download-model', (event, modelId) => {
 
 ipcMain.handle('transcribe', (event, filePath, modelId, options, resultFormat) =>
   operations.run('transcription', async (signal) => {
-    await capabilities.detectGpu();
+    const model = modelStore.getModel(modelId || 'tiny.en');
+    if (model.engine === 'whisper.cpp') await capabilities.detectGpu();
     if (signal.aborted) throw new Error('Cancelled');
-    logWrite('=== Transcription started: model=' + modelId + ', backend=' + capabilities.getActiveBackend() + ' ===');
+    const backend = model.engine === 'whisper.cpp' ? capabilities.getActiveBackend() : capabilities.getBackendPreference();
+    logWrite(`=== Transcription started: model=${model.id}, engine=${model.engine}, backend=${backend} ===`);
     const result = await transcriptionRunner.runTranscription({
       filePath, modelId, options, signal,
       onProgress: (msg) => send(event.sender, 'transcribe-status', msg),

@@ -55,12 +55,18 @@ async function check(name, fn, ...args) {
   checks.push(name);
 }
 
-async function waitFor(fn) {
+async function waitFor(fn, args = [], message = 'Timed out waiting for renderer UI') {
   const deadline = Date.now() + 8000;
-  while (!(await evaluate(fn))) {
-    assert.ok(Date.now() < deadline, 'Timed out waiting for renderer UI');
+  while (!(await evaluate(fn, ...args))) {
+    assert.ok(Date.now() < deadline, message);
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
+}
+
+async function checkStatus(name, channel, payload, predicate) {
+  win.webContents.send(channel, payload);
+  await waitFor(predicate, [hostile], name);
+  checks.push(name);
 }
 
 async function run() {
@@ -98,14 +104,14 @@ async function run() {
   await check('hostile filename is literal text', (text) => document.querySelector('.queue-item-name').textContent === `${text}.wav`, hostile);
   await check('hostile path stays a title property', (filePath) => document.querySelector('.queue-item-name').title === filePath, filePaths[0]);
   await check('queue contains only intended elements', () => document.querySelectorAll('.queue-item').length === 2 && !document.querySelector('#queue-list img, #queue-list [onclick], #queue-list [onerror]'));
-  win.webContents.send('transcribe-status', hostile);
-  await check('progress text stays literal with separate spinner', (text) => document.getElementById('status').textContent === text && document.querySelectorAll('#status > .spinner').length === 1 && document.getElementById('status').children.length === 1, hostile);
-  win.webContents.send('diarize-status', { error: hostile });
-  await check('speaker error stays literal without spinner', (text) => document.getElementById('status').textContent === `Speaker labelling error: ${text}` && document.getElementById('status').children.length === 0, hostile);
-  win.webContents.send('diarize-status', { message: hostile, percent: 17 });
-  await check('speaker progress stays literal', (text) => document.getElementById('status').textContent === `${text} (17%)`, hostile);
-  win.webContents.send('download-progress', { percent: hostile });
-  await check('download progress stays literal', (text) => document.getElementById('status').textContent === `Downloading model... ${text}%`, hostile);
+  await checkStatus('progress text stays literal with separate spinner', 'transcribe-status', hostile,
+    (text) => document.getElementById('status').textContent === text && document.querySelectorAll('#status > .spinner').length === 1 && document.getElementById('status').children.length === 1);
+  await checkStatus('speaker error stays literal without spinner', 'diarize-status', { error: hostile },
+    (text) => document.getElementById('status').textContent === `Speaker labelling error: ${text}` && document.getElementById('status').children.length === 0);
+  await checkStatus('speaker progress stays literal', 'diarize-status', { message: hostile, percent: 17 },
+    (text) => document.getElementById('status').textContent === `${text} (17%)`);
+  await checkStatus('download progress stays literal', 'download-progress', { percent: hostile },
+    (text) => document.getElementById('status').textContent === `Downloading model... ${text}%`);
   await evaluate(() => document.getElementById('btn-download').click());
   await waitFor(() => document.getElementById('status').classList.contains('status-error'));
   await check('IPC exception stays literal', (text) => document.getElementById('status').textContent.includes(text) && document.getElementById('status').children.length === 0, hostile);

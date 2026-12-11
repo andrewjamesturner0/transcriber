@@ -40,7 +40,7 @@ Run the full pipeline on one input audio or video file.
 |---|---|---|
 | `--model <id>` | `tiny.en` | Model ID from `list-models`. |
 | `--backend auto\|cpu\|vulkan` | `auto` | Local inference backend. `auto` probes Vulkan and falls back to CPU. `cpu` skips the GPU probe entirely. |
-| `--job-mode transcribe\|translate` | `transcribe` | Selected models support translation. |
+| `--job-mode transcribe\|translate` | `transcribe` | Selected models support translation. Speaker labelling is only available in transcription mode. |
 | `--source-language <id>` | model default | Source language or `auto`, depending on the model. |
 | `--target-language <id>` | none | Target language for translation. |
 | `--format txt\|json` | `txt` | Output format. Whisper JSON includes speaker labels when requested and available. transcribe.cpp JSON includes the model, engine, backend and any timings returned by the model. |
@@ -63,7 +63,7 @@ node cli.js transcribe interview.wav --model cohere-transcribe-2.0-nano --format
 
 Capability detection is lazy:
 
-- `--backend cpu` skips the GPU probe.
+- `--backend cpu` skips the Whisper GPU probe. For transcribe.cpp models, `auto` and `vulkan` try Vulkan in the worker and fall back to CPU when Vulkan is unavailable.
 - The Python/pyannote probe runs only when `--diarize` is set.
 - Alignment readiness is checked whenever alignment is on (the `--diarize` default). For English-only Whisper models a missing English alignment model stops the run. For multilingual models only the packages are checked first, because the language is known only after Whisper runs; if that language's alignment model is missing, the job reports it and uses Whisper timing.
 - The DTW probe runs on the diarisation path and checks each executable for both `--dtw` and `--no-flash-attn`. Ordinary timing keeps flash attention by default. Only explicit `--dtw` enables DTW; it cannot be combined with forced alignment.

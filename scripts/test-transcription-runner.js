@@ -11,6 +11,7 @@
  */
 
 const { EventEmitter } = require('events');
+const { spawn: spawnChild } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -134,6 +135,35 @@ function makeRunner(overrides = {}) {
     modelStore: overrides.modelStore,
   });
 }
+
+test('transcribe.cpp honours its backend preference without consulting Whisper', async () => {
+  const fakeWorker = path.join(__dirname, 'fixtures', 'fake-transcribe-worker.js');
+  let preference = 'vulkan';
+  const runner = makeRunner({
+    capabilities: {
+      getActiveBackend: () => { throw new Error('Whisper backend should not be consulted'); },
+      getBackendPreference: () => preference,
+    },
+    paths: {
+      getTranscribeWorkerLaunch: () => ({ command: process.execPath, args: [fakeWorker] }),
+    },
+    spawn: (cmd, args, opts) => cmd === process.execPath
+      ? spawnChild(cmd, args, opts)
+      : makeSpawn()(cmd, args, opts),
+  });
+  try {
+    for (preference of ['vulkan', 'auto', 'cpu']) {
+      const result = await runner.runTranscription({
+        filePath: '/fake/test.wav', modelId: 'moonshine-tiny',
+        options: { outputJson: true }, onProgress: () => {},
+      });
+      const expected = preference === 'cpu' ? 'cpu' : 'vulkan';
+      assert(result.json.backend === expected, `expected ${expected} from preference ${preference}`);
+    }
+  } finally {
+    await runner.shutdown();
+  }
+});
 
 // --- FFmpeg arg construction tests ---
 

@@ -1,5 +1,5 @@
 import readline from 'node:readline';
-import { TranscribeModel } from 'transcribe-cpp';
+import { TranscribeModel, libraryPath, version } from 'transcribe-cpp';
 import wav from './wav.cjs';
 
 let model = null;
@@ -33,6 +33,10 @@ async function handle(frame) {
   const { id, op } = frame;
   if (!id || !op) throw Object.assign(new Error('Frame requires id and op'), { code: 'INVALID_FRAME' });
   if (shuttingDown) throw Object.assign(new Error('Worker is shutting down'), { code: 'SHUTTING_DOWN' });
+
+  if (op === 'probe-runtime') {
+    return write({ id, ok: true, result: { ...version(), libraryPath: libraryPath() } });
+  }
 
   if (op === 'load') {
     const key = `${frame.modelPath}\n${frame.backend || 'cpu'}`;

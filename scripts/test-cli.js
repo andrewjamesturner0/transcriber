@@ -167,6 +167,24 @@ test('transcribe --diarize without a usable Python exits non-zero before any wor
   }
 });
 
+test('transcribe rejects speaker labelling for translation before probing Python', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-test-'));
+  const file = path.join(directory, 'a.wav');
+  fs.writeFileSync(file, '');
+  try {
+    for (const alignment of ['forced', 'whisper']) {
+      const r = runCli([
+        'transcribe', file, '--model', 'tiny', '--job-mode', 'translate',
+        '--source-language', 'fr', '--target-language', 'en', '--diarize', '--alignment', alignment,
+      ], { env: { TRANSCRIBER_PYTHON: '/no/such/python' } });
+      assert(r.status === 1, `expected exit 1, got ${r.status}`);
+      assert(r.stderr.includes('Translation cannot be combined with speaker labelling'), r.stderr);
+    }
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test('transcribe --alignment rejects unknown values before any work', () => {
   const tmpFile = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-test-')) + '/a.wav';
   fs.writeFileSync(tmpFile, '');

@@ -285,8 +285,9 @@ async function cmdTranscribe(argv) {
     targetLanguage: flags['--target-language'],
   };
 
+  let model;
   try {
-    const model = modelStore.getModel(modelId);
+    model = modelStore.getModel(modelId);
     if (!model.runtimeAvailable) throw new Error(`${model.displayName} is deferred in this release of Transcriber.`);
     if (model.engine === 'transcribe.cpp' || options.jobMode || options.sourceLanguage || options.targetLanguage) {
       const { errors } = validateJobOptions(modelId, options);
@@ -318,7 +319,7 @@ async function cmdTranscribe(argv) {
     capabilities.setBackendPreference(backendArg);
 
     const probes = [];
-    if (backendArg !== 'cpu') {
+    if (backendArg !== 'cpu' && model.engine === 'whisper.cpp') {
       probes.push(capabilities.detectGpu());
     }
     if (diarize) {
