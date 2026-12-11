@@ -14,7 +14,7 @@ ffmpeg -i input.mp3 -ar 16000 -ac 1 -c:a pcm_s16le -y output.wav
 
 | Platform | Source | Build |
 |----------|--------|-------|
-| Windows | [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) | `ffmpeg-release-essentials.zip` |
+| Windows | [Gyan's GitHub releases](https://github.com/GyanD/codexffmpeg/releases/tag/9.1) | `ffmpeg-9.1-essentials_build.zip` |
 | Linux | [johnvansickle.com](https://johnvansickle.com/ffmpeg/) | Static build (`ffmpeg-release-amd64-static.tar.xz`) |
 
 Local setup/build and native Windows/Linux release steps verify each archive

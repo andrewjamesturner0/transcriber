@@ -10,7 +10,7 @@
   },
   "ffmpeg": {
     "win": {
-      "url": "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip",
+      "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip",
       "sha256": "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd"
     },
     "linux-amd64": {
